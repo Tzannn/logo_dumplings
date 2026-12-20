@@ -2,7 +2,7 @@
 import re
 from palette import CHILI
 svg=open('dist/logo-chili.svg',encoding='utf8').read()
-box=re.search(r'viewBox="([^"]+)"',svg)[1]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
+box=re.search(r'viewBox="([^"]+)"',svg)[1]; mm=re.search(r'width="[^"]+" height="[^"]+"',svg)[0]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
 tag=re.search(r'<[^>]*id="logo"[^>]*>',body)[0]; RED=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()   # whatever red the file has now
 body=body.replace(tag,re.sub(r'fill="[^"]+"','fill="var(--chili)"',tag))
 REDS=[('Fresh chili oil',CHILI),('Bright street-stall','#E4391A'),('Dark, long-simmered','#A3200F'),('Your first red','#B8291E')]
@@ -99,7 +99,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   }}
   function logoFile() {{
     const s = $('chili');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', red)}}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" {mm} viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', red)}}</svg>`;
   }}
   $('pick').addEventListener('input', e => setRed(e.target.value));
   $('hex').addEventListener('input', e => setRed(e.target.value));

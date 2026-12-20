@@ -1,7 +1,7 @@
 """Needs: pip install numpy opencv-python-headless scipy
 
 Redraw draft 1 with dumpling_2's arms and dumpling_3's towel, then add the
-smile, the shorter plate, the oil shine, the steam and the coriander fan.
+smile, the shorter plate, the oil shine, the steam and the coriander resting on the rim.
 Coordinates are in a 2x crop of draft 1: orig = p/2 + (1640,330).
 Result: img, with the soup (RED) and the lines (INK) kept apart; trace.py gives them their final colour."""
 import numpy as np, cv2
@@ -145,7 +145,7 @@ for w,pts in WISPS:
     t=np.linspace(0,1,len(pts)); brush([(*q,4+(w-4)*np.sin(np.pi*k)**.6) for q,k in zip(pts,t)])
 STEAM=region(before)
 
-# ---- coriander fan in the right hand ----
+# ---- coriander, held by the right hand and resting on the plate's edge ----
 # Each leaflet is a union of round bumps on a wedge: rounded teeth and deep notches, as on real coriander.
 BUMPS=[(0,.99,.125),(.16,.89,.115),(.18,.71,.090),(.50,.77,.085),(.62,.66,.115),(.68,.47,.105),(.53,.33,.095)]
 WEDGES=[[(0,0),(.11,.40),(.19,.72),(.12,.98),(0,1.02)],[(0,0),(.30,.18),(.56,.30),(.70,.50),(.60,.72),(.48,.76),(.12,.36)]]
@@ -158,32 +158,29 @@ def leaflet(base,deg,size):
         for w in WEDGES: cv2.fillPoly(m,[np.round([put(sgn*x,y) for x,y in w]).astype(np.int32)],1)
         for x,y,r in BUMPS:
             c=put(sgn*x+rng.normal(0,.012),y+rng.normal(0,.012))
-            cv2.circle(m,tuple(int(v) for v in np.round(c)),int(round(r*size*rng.uniform(.93,1.08))),1,-1)
-    img[cv2.dilate(m,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(25,25)))>0]=WHITE   # gap between leaflets
+            cv2.circle(m,tuple(int(v) for v in np.round(c)),int(round(r*size*rng.uniform(.95,1.08))),1,-1)
+    img[cv2.dilate(m,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(21,21)))>0]=WHITE   # gap between leaflets
     img[m>0]=INK
     for v in ([(0,.14,10),(.01,.48,9),(0,.84,5)],[(.04,.26,8),(.24,.42,8),(.50,.57,5)],[(-.04,.26,8),(-.24,.42,8),(-.50,.57,5)]):
         brush([(*(put(x,y)-[OX,OY]),w) for x,y,w in v],WHITE)
 def along(p,deg,d): t=np.deg2rad(deg); return np.array(p)+d*np.array([np.sin(t),np.cos(t)])
-FAN,FORK,SPREAD=-89,(1494,1088),66                   # -90 = 9 o'clock; where the side leaflets branch off
+REST,FAN,STEM,SIZE,SPREAD=(1640,934),-73,250,146,64   # start of the stem (behind the hand), direction (-90 = 9 o'clock), stem length, leaf size
 before=img; img=np.full_like(img,255)                # draw the sprig on its own sheet first
-tip=along(FORK,FAN,104); L=along(FORK,FAN-SPREAD,46); Rt=along(FORK,FAN+SPREAD,46)
-leaflet(L,FAN-SPREAD,178); leaflet(Rt,FAN+SPREAD,182); leaflet(tip,FAN,222)
-brush([(1694,1000,17),(1658,1056,17),(1598,1086,16),(*FORK,15),(*along(tip,FAN,8),12)])      # stem, from between the fingers
-brush([(*FORK,12),(*along(L,FAN-SPREAD,8),11)]); brush([(*FORK,12),(*along(Rt,FAN+SPREAD,8),11)])
+FORK=along(REST,FAN,STEM); tip=along(FORK,FAN,SIZE*.46); L=along(FORK,FAN-SPREAD,SIZE*.2); Rt=along(FORK,FAN+SPREAD,SIZE*.2)
+leaflet(L,FAN-SPREAD,SIZE*.8); leaflet(Rt,FAN+SPREAD,SIZE*.82); leaflet(tip,FAN,SIZE)
+brush([(*REST,16),(*along(REST,FAN,STEM*.5),16),(*FORK,15),(*along(tip,FAN,6),11)])          # one straight stem
+brush([(*FORK,11),(*along(L,FAN-SPREAD,6),10)]); brush([(*FORK,11),(*along(Rt,FAN+SPREAD,6),10)])
 sprig=(img==INK).all(-1); img=before.copy()
-n,lab,st,_=cv2.connectedComponentsWithStats(sprig.astype(np.uint8),connectivity=8); sprig&=st[lab,4]>500      # no stray crumbs
+n,lab,st,_=cv2.connectedComponentsWithStats(sprig.astype(np.uint8),connectivity=8); sprig&=st[lab,4]>400      # no stray crumbs
 E=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n))
-paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(95)),E(31))>0      # clean border around it, gaps between leaves included
-img[paper]=WHITE; fill([(1490,950),(1590,950),(1625,985),(1625,1062),(1490,1080)],WHITE); img[sprig]=INK
-img[HAND]=before[HAND]                               # everything passes behind the hand
-brush([(1694,1002,17),(1683,1028,17),(1658,1056,17)])
-CORIANDER=region(before)|(cv2.dilate(sprig.astype(np.uint8),E(9))>0)&~HAND      # also where a leaf covers an old plate line
-
-# ---- swish marks: short arcs around the wrist, so the fan looks like it is moving ----
-def swish(r,a0,a1,w):
-    a=np.linspace(a0,a1,7); brush([(*along((1690,1010),d,r),3+(w-3)*np.sin(np.pi*i/6)**.8) for i,d in enumerate(a)])
-before=img.copy(); swish(560,-66,-55,12); swish(618,-64.5,-56,11)
-SWISH=region(before)
+paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(61)),E(27))>0      # clean border around it, gaps between leaves included
+n,lab,st,_=cv2.connectedComponentsWithStats(MARKS.astype(np.uint8),connectivity=8)
+for i in np.unique(lab[(cv2.dilate(paper.astype(np.uint8),E(13))>0)&MARKS]):          # drop small ripples that would touch the border
+    if st[i,4]<1200: img[lab==i]=RED; MARKS[lab==i]=False
+img[paper]=WHITE; img[sprig]=INK
+img[HAND]=before[HAND]                               # the hand holds the end of the stem
+brush([(*along(REST,FAN,55),15),(*along(REST,FAN,90),16),(*along(REST,FAN,STEM*.5),16)])
+CORIANDER=(cv2.dilate(sprig.astype(np.uint8),E(9))>0)&~HAND
 
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]
