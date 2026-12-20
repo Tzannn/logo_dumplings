@@ -8,6 +8,7 @@ import numpy as np, cv2
 from scipy.interpolate import CubicSpline
 from palette import CHILI
 from lettering import title
+import coriander as sprig
 INK=(0,0,0); WHITE=(255,255,255); RED=tuple(int(CHILI[i:i+2],16) for i in (5,3,1))   # BGR
 src=cv2.imread('dumpling_1.jpeg')
 big=cv2.resize(src,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)
@@ -129,8 +130,8 @@ for i in range(1,n):
 # the coriander goes where two flakes and a ripple were; the small flake is put back to its right
 n,lab,st,cen=cv2.connectedComponentsWithStats(MARKS.astype(np.uint8),connectivity=8)
 for x,y in [(309,975),(504,964),(375,670),(1262,902)]:
-    far=np.hypot(*(cen[1:]-[x+OX,y+OY]).T); i=far.argmin()+1; assert far.min()<12,(x,y)      # the mark centred there
-    m=lab==i; img[m]=RED; MARKS[m]=False
+    far=np.hypot(*(cen[1:]-[x+OX,y+OY]).T); i=far.argmin()+1; assert far.min()<12,(x,y)      # the mark centred there, with the light spots inside it
+    m=lab==i; whole=cv2.morphologyEx(m.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((41,41)))>0; img[whole]=RED; MARKS[m]=False
 before=img.copy(); fill([(621,966),(613,970),(609,977),(612,984),(619,988),(627,989),(635,988),(642,985),(646,980),(643,974),(636,970),(629,966),(621,966)],INK,True); MARKS|=(img!=before).any(-1)
 
 # ---- steam: curves lifted from the user's steam sketch, (width, points) ----
@@ -154,44 +155,27 @@ for w,pts in WISPS:
     t=np.linspace(0,1,len(pts)); brush([(*q,4+(w-4)*np.sin(np.pi*k)**.6) for q,k in zip(pts,t)])
 STEAM=region(before)
 
-# ---- coriander, held in the dumpling's right hand and dipped into the soup ----
-# Each leaflet is a union of round bumps on a wedge: rounded teeth and deep notches, as on real coriander.
-BUMPS=[(0,.99,.125),(.16,.89,.115),(.18,.71,.090),(.50,.77,.085),(.62,.66,.115),(.68,.47,.105),(.53,.33,.095)]
-WEDGES=[[(0,0),(.11,.40),(.19,.72),(.12,.98),(0,1.02)],[(0,0),(.30,.18),(.56,.30),(.70,.50),(.60,.72),(.48,.76),(.12,.36)]]
-def leaflet(base,deg,size):
-    """Grows from base; deg 0 = straight down, positive = towards the right."""
-    t=np.deg2rad(deg); ax=np.array([np.sin(t),np.cos(t)]); side=np.array([ax[1],-ax[0]])
-    put=lambda x,y:np.array(base)+size*(y*ax+x*side)+[OX,OY]
-    m=np.zeros(img.shape[:2],np.uint8)
-    for sgn in (1,-1):
-        for w in WEDGES: cv2.fillPoly(m,[np.round([put(sgn*x,y) for x,y in w]).astype(np.int32)],1)
-        for x,y,r in BUMPS:
-            c=put(sgn*x+rng.normal(0,.012),y+rng.normal(0,.012))
-            cv2.circle(m,tuple(int(v) for v in np.round(c)),int(round(r*size*rng.uniform(.95,1.08))),1,-1)
-    img[cv2.dilate(m,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(21,21)))>0]=WHITE   # gap between leaflets
-    img[m>0]=INK
-    for v in ([(0,.14,10),(.01,.48,9),(0,.84,5)],[(.04,.26,8),(.24,.42,8),(.50,.57,5)],[(-.04,.26,8),(-.24,.42,8),(-.50,.57,5)]):
-        brush([(*(put(x,y)-[OX,OY]),w) for x,y,w in v],WHITE)
-def along(p,deg,d): t=np.deg2rad(deg); return np.array(p)+d*np.array([np.sin(t),np.cos(t)])
-FORK,GRIP,FAN,SIZE,SPREAD=(321,803),(204,642),26,141,64     # where stem and leaves meet, where the stem is held, direction of the leaves (0 = 6 o'clock, 90 = 3 o'clock), leaf size, spread
-before=img; img=np.full_like(img,255)                # draw the sprig on its own sheet first
-tip=along(FORK,FAN,SIZE*.46); L=along(FORK,FAN-SPREAD,SIZE*.2); Rt=along(FORK,FAN+SPREAD,SIZE*.2)
-leaflet(L,FAN-SPREAD,SIZE*.8); leaflet(Rt,FAN+SPREAD,SIZE*.82); leaflet(tip,FAN,SIZE)
-mid=(np.array(GRIP)+FORK)/2; brush([(*GRIP,14),(*mid,15),(*FORK,15)])                       # one straight stem
-for p,deg in ((tip,FAN),(L,FAN-SPREAD),(Rt,FAN+SPREAD)): brush([(*FORK,14 if deg==FAN else 11),(*along(p,deg,6),10)])
-sprig=(img==INK).all(-1)
-n,lab,st,_=cv2.connectedComponentsWithStats(sprig.astype(np.uint8),connectivity=8); sprig&=st[lab,4]>400      # no stray crumbs
-img=np.full_like(img,255); brush([(150,587,11),(118,569,11),(84,551,11),(70,548,11),(58,554,11),(54,563,11),(60,570,11),(84,581,11),(112,595,11),(135,607,11)])
-end=(img==INK).all(-1); img=before.copy()            # the cut end of the stem, on the rim behind the hand
-E=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n))
-paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(31)),E(25))      # clean border around it, so it stands out from the soup
-paper=cv2.GaussianBlur(cv2.morphologyEx(paper,cv2.MORPH_CLOSE,E(15)).astype(np.float32),(0,0),4)>.5
-n,lab,st,_=cv2.connectedComponentsWithStats((~paper).astype(np.uint8),connectivity=4); paper|=st[lab,4]<900   # no soup specks between the leaves
-assert not (paper&MARKS).any()
-img[paper]=WHITE; img[HAND]=before[HAND]
-# The coriander is kept out of img, as a layer of its own with its own colour. It runs on under the
-# outline of the hand, which is drawn over it, so the two colours meet without a gap.
-CORIANDER=(cv2.GaussianBlur((sprig|end).astype(np.float32),(0,0),2.5)>.5)&~INSIDE
+# ---- coriander (drawn in coriander.py), held in the dumpling's right hand and hanging into the soup ----
+# It is kept out of img, as layers of its own with their own colours. It runs on under the outline of the hand, which is drawn
+# over it, so the colours meet without a gap. The one-colour logos show the leaves as bare paper with the veins drawn in.
+SPRIG,TURN,SIZE=(268,800),np.deg2rad(-86),.232       # where the leaves meet the stem, angle, size
+place=lambda p:(np.asarray(p,float)[:,:2]-sprig.FORK)*SIZE@np.array([[np.cos(TURN),np.sin(TURN)],[-np.sin(TURN),np.cos(TURN)]])+SPRIG+[OX,OY]
+sheet=lambda:np.zeros(img.shape[:2],np.uint8); soft=lambda m:cv2.GaussianBlur(m.astype(np.float32),(0,0),2.5)>.5
+def shape(m,pts,v=1): cv2.fillPoly(m,[np.round(place(sprig.outline(pts))*16).astype(np.int32)],v,cv2.LINE_8,4)
+def stroke(m,xy,w):
+    for (x,y),k in zip(xy,w): cv2.circle(m,(int(x*16),int(y*16)),int(k*8),1,-1,cv2.LINE_8,4)
+leaves={n:sheet() for n in ('END','TOP','SIDE')}
+for n,m in leaves.items(): shape(m,getattr(sprig,n))
+shape(leaves['SIDE'],sprig.SLIT,0); leaf=leaves['END']|leaves['TOP']|leaves['SIDE']; stub=sheet(); veins=sheet()
+for pts in sprig.JOINTS: q=sprig.line(pts); stroke(leaf,place(q),q[:,2]*SIZE)
+q=sprig.line([(212,642,17),(228,724,16),(*SPRIG,14)]); stroke(leaf,q[:,:2]+[OX,OY],q[:,2])                    # the stem, gently curved
+q=sprig.line([(150,600,17),(100,574,17),(62,556,17)]); stroke(stub,q[:,:2]+[OX,OY],q[:,2])                    # its cut end, on the rim behind the hand
+for pts in sprig.VEINS: q=sprig.line(pts); stroke(veins,place(q),np.maximum(q[:,2]*SIZE*2,5))
+veins|=cv2.morphologyEx(leaves['TOP'],cv2.MORPH_GRADIENT,np.ones((7,7),np.uint8))&leaves['END']               # where one leaf lies on another
+CORIANDER,STUB=soft(leaf|stub)&~INSIDE,soft(stub)&~INSIDE; VEINS=soft(veins)&CORIANDER&~HAND
+LIGHT=cv2.morphologyEx((CORIANDER&~np.roll(CORIANDER,(5,6),(0,1))).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3)))>0      # rims on the side the light comes from
+assert not (cv2.dilate(leaf,np.ones((9,9)))>0)[MARKS].any()
+before=img.copy(); img[cv2.erode(leaf,np.ones((5,5)))>0]=WHITE; img[HAND]=before[HAND]                       # cut out of the soup, 2 units smaller, so green and red overlap
 
 # ---- title, hanging below the plate and running in its direction ----
 x=np.arange(OX-1430,OX+1230,20); edge=np.poly1d(np.polyfit((x-OX)/1000,[np.where((img[:,i]!=255).any(-1))[0].max() for i in x],3))
@@ -203,7 +187,7 @@ before=img.copy(); img[cv2.GaussianBlur(m,(0,0),4)>127]=INK; TITLE=region(before
 CHEEKS=[(800,455),(1200,525)]                        # just below and outside each eye
 CHEEK_SIZE,CHEEK_TILT=(290,135),11                   # chili logo: soft spots, wider than high, on the tilt of the face; trace.py draws them
 a=np.deg2rad(CHEEK_TILT); tilt=np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]])
-before=img; img=np.full_like(img,255)                # one-colour logos: three small lines on each cheek instead
+rng=np.random.default_rng(5); before=img; img=np.full_like(img,255)                # one-colour logos: three small lines on each cheek instead
 for c in CHEEKS:
     for x,l in ((-25,14),(0,18),(25,14)): brush([(*(np.array([x-.42*y,y])@tilt+c),w) for y,w in ((l,7),(0,9.5),(-l,7))])
 BLUSH_LINES=(img==INK).all(-1); img=before

@@ -4,7 +4,8 @@ Needs: pip install vtracer numpy opencv-python-headless scipy   and Node.js (svg
 
 compose.py draws the logo; it is saved as dumpling-composite.png, and vtracer turns it into
 dumpling-raw.svg and, part by part, into dist/logo-*.svg. The three logos are the same drawing in
-one colour each: black, cream and chili red. The chili one has a green coriander and a soft blush that
+one colour each: black, cream and chili red. The chili one has a green coriander with darker
+veins and light rims, and a soft blush that
 fades out (left out of the composite and the raw trace, as a fade cannot be traced); the one-colour
 logos have three small lines on each cheek instead. Each part
 keeps its name (steam, coriander, face, chili-oil, title ...), so it can be selected by name in Inkscape, Illustrator or Figma. preview.html is
@@ -12,7 +13,7 @@ rebuilt at the end, and so is Vernon_Logo_Pack, the folder with PNG, JPG, PDF an
 """
 import re, shutil, subprocess, numpy as np, cv2, vtracer
 import compose as C
-from palette import INK, CREAM, CHILI, HERB, BLUSH, BLUSH_OPACITY, BLUSH_FADE
+from palette import INK, CREAM, CHILI, HERB, VEIN, RIM, BLUSH, BLUSH_OPACITY, BLUSH_FADE, mix
 
 PRINT_WIDTH=120      # mm: the size the files open and print at by default; scales freely without losing quality
 
@@ -22,9 +23,9 @@ img=C.img; ink=(img==C.INK).all(-1); red=(img==C.RED).all(-1)
 # ---- sort the ink into named parts ----
 k=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n))
 grow=lambda m,n:cv2.dilate(m.astype(np.uint8),k(n))>0
-part={name:np.zeros_like(ink) for name in ('outline','details','face','soup-marks','steam','coriander','title')}
+part={name:np.zeros_like(ink) for name in ('outline','details','face','soup-marks','steam','title')}
 drawn=C.STEAM|C.TITLE
-part['steam']=ink&C.STEAM; part['title']=ink&C.TITLE; part['coriander']=C.CORIANDER
+part['steam']=ink&C.STEAM; part['title']=ink&C.TITLE
 n,lab,st,cen=cv2.connectedComponentsWithStats((ink&~drawn).astype(np.uint8),connectivity=8)
 for i in range(1,n):
     x,y,w,h,area=st[i]; sl=np.s_[max(y-4,0):y+h+4,max(x-4,0):x+w+4]; s=lab[sl]==i
@@ -42,9 +43,11 @@ del part['soup-marks']
 logo=np.any(list(part.values()),axis=0)
 
 # whole drawing in one go, as a picture and as one raw trace
-picture=np.where(logo[...,None],C.RED,C.WHITE).astype(np.uint8); picture[part['coriander']&~part['outline']]=[int(HERB[i:i+2],16) for i in (5,3,1)]
+greens=[(C.CORIANDER,HERB),(C.LIGHT,mix(HERB,*RIM)),(C.VEINS,mix(HERB,*VEIN))]                          # leaves, then their light rims, then their veins
+picture=np.where(logo[...,None],C.RED,C.WHITE).astype(np.uint8)
+for m,h in greens: picture[m&~part['outline']]=[int(h[i:i+2],16) for i in (5,3,1)]
 cv2.imwrite('dumpling-composite.png',picture)
-vtracer.Config(clustering='color-cluster',color_precision=8,palette=[CHILI,HERB,'#FFFFFF'],**OPT).convert_file('dumpling-composite.png','dumpling-raw.svg')
+vtracer.Config(clustering='color-cluster',color_precision=8,palette=[CHILI,*(h for _,h in greens),'#FFFFFF'],**OPT).convert_file('dumpling-composite.png','dumpling-raw.svg')
 
 # ---- trace each part and write the files ----
 P=200                 # empty margin around the drawing, about 5% of its width
@@ -54,15 +57,19 @@ crop=lambda m:np.pad(m,P)[y0+P:y0+P+H,x0+P:x0+P+W]          # padded, as the mar
 def trace(mask):
     g=np.where(crop(mask),0,255).astype(np.uint8); rgba=np.dstack([g,g,g,np.full_like(g,255)])
     return ''.join(f'<path d="{d}"/>' for d in re.findall(r'<path d="([^"]+)"',vtracer.Config(clustering='bw',**OPT).convert_pixels(rgba.tobytes(),W,H)))
-paths={a:trace(part[a]) for a in ('chili-oil','coriander','outline','details','face','steam','title')}      # in drawing order: the hand's outline covers the end of the stem
+paths={a:trace(part[a]) for a in ('chili-oil','outline','details','face','steam','title')}      # in drawing order: the hand's outline covers the end of the stem
 fade='<defs><radialGradient id="blush-fade">'+''.join(f'<stop offset="{at:g}" stop-color="{BLUSH or CHILI}" stop-opacity="{share*BLUSH_OPACITY:.3f}"/>' for at,share in BLUSH_FADE)+'</radialGradient></defs>'
 spots=''.join('<ellipse cx="{0}" cy="{1}" rx="{2:g}" ry="{3:g}" transform="rotate({4} {0} {1})"/>'.format(x+C.OX-x0,y+C.OY-y0,C.CHEEK_SIZE[0]/2,C.CHEEK_SIZE[1]/2,C.CHEEK_TILT) for x,y in C.CHEEKS)
 cheek_lines=trace(C.BLUSH_LINES)
+(leaves,_),(rims,light),(veins,dark)=[(trace(m),h) for m,h in greens]
+sprig=f'<g id="coriander" fill="{HERB}">{leaves}<g id="leaf-light" fill="{light}">{rims}</g><g id="leaf-veins" fill="{dark}">{veins}</g></g>'
+sprig_lines=f'<g id="coriander">{trace(C.STUB)}{veins}</g>'
 SIZE=f'width="{PRINT_WIDTH}mm" height="{round(PRINT_WIDTH*H/W,1)}mm"'
-for name,colour,herb in (('black',INK,''),('white',CREAM,''),('chili',CHILI,f' fill="{HERB}"')):
-    body=f'<g id="blush" fill="url(#blush-fade)">{spots}</g>' if herb else f'<g id="blush">{cheek_lines}</g>'
-    body+=''.join(f'<g id="{a}"{herb if a=="coriander" else ""}>{d}</g>' for a,d in paths.items())
-    open(f'dist/logo-{name}.svg','w',encoding='utf8').write(f'<svg xmlns="http://www.w3.org/2000/svg" {SIZE} viewBox="0 0 {W} {H}">{fade if herb else ""}<g id="logo" fill="{colour}">{body}</g></svg>')
+for name,colour in (('black',INK),('white',CREAM),('chili',CHILI)):
+    chili=name=='chili'
+    body=f'<g id="blush" fill="url(#blush-fade)">{spots}</g>' if chili else f'<g id="blush">{cheek_lines}</g>'
+    for a,d in paths.items(): body+=f'<g id="{a}">{d}</g>'+(a=='chili-oil')*(sprig if chili else sprig_lines)      # the sprig lies on the soup, under the hand
+    open(f'dist/logo-{name}.svg','w',encoding='utf8').write(f'<svg xmlns="http://www.w3.org/2000/svg" {SIZE} viewBox="0 0 {W} {H}">{fade if chili else ""}<g id="logo" fill="{colour}">{body}</g></svg>')
 print('viewBox',W,H,'ratio',round(W/H,2))
 
 svgo=[shutil.which('svgo')] if shutil.which('svgo') else [shutil.which('npx'),'--yes','svgo']
