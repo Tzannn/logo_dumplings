@@ -1,5 +1,6 @@
 export default {
   multipass: true,
   floatPrecision: 1,
-  plugins: [{ name: 'preset-default', params: { overrides: { mergePaths: { force: true } } } }],
+  // keep part names, and keep every stroke its own path, so the files stay easy to edit
+  plugins: [{ name: 'preset-default', params: { overrides: { cleanupIds: false, mergePaths: false } } }],
 };

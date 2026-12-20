@@ -1,0 +1,119 @@
+"""Rebuild preview.html from dist/. The chili logo is embedded so its red can be changed live on the page."""
+import re
+from palette import CHILI
+svg=open('dist/logo-chili.svg',encoding='utf8').read()
+box=re.search(r'viewBox="([^"]+)"',svg)[1]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
+tag=re.search(r'<[^>]*id="chili-oil"[^>]*>',body)[0]; RED=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()   # whatever red the file has now
+body=body.replace(tag,re.sub(r'fill="[^"]+"','fill="var(--chili)"',tag))
+REDS=[('Fresh chili oil',CHILI),('Bright street-stall','#E4391A'),('Dark, long-simmered','#A3200F'),('Your first red','#B8291E')]
+swatch=''.join(f'<button type="button" data-red="{h}"><i style="background:{h}"></i>{n} <code>{h}</code></button>' for n,h in REDS)
+def cell(n,s):
+    if n=='chili': return f'<td><svg class="logo" viewBox="{box}" role="img" aria-label="chili logo, {s}px"><use href="#chili"/></svg></td>'
+    return f'<td><img class="logo" src="dist/logo-{n}.svg" alt="{n} logo, {s}px"></td>'
+cards=''
+for c,t in (('white','White #FFFFFF'),('dark','Dark charcoal #161616'),('kraft','Kraft paper #D8C3A5')):
+    rows=''.join(f'\n      <tr class="s{s}"><th scope="row">{s}px</th>'+''.join(cell(n,s) for n in ('black','white','chili'))+'</tr>' for s in (32,80,240))
+    cards+=f'''
+  <section class="card {c}">
+    <h2>{t}</h2>
+    <table>
+      <thead><tr><td class="corner"></td><th scope="col">logo-black</th><th scope="col">logo-white</th><th scope="col">logo-chili</th></tr></thead>
+      <tbody>{rows}
+      </tbody>
+    </table>
+  </section>'''
+w,h=box.split()[2:]
+open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dumpling logo preview</title>
+<style>
+  :root {{ --chili: {RED}; }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; padding: 32px 24px 64px; background: #ECEBE8; color: #222; font: 14px/1.5 system-ui, sans-serif; }}
+  main {{ max-width: 960px; margin: 0 auto; }}
+  h1 {{ margin: 0 0 16px; font-size: 22px; }}
+  h2 {{ margin: 0 0 12px; font-size: 14px; font-weight: 600; }}
+  .panel {{ margin: 0 0 24px; padding: 16px 24px 20px; border-radius: 12px; background: #F8F7F4; }}
+  .row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }}
+  .panel p {{ margin: 0; color: #555; }}
+  button, input[type=text] {{ font: inherit; color: inherit; background: #FFF; border: 1px solid #C9C6BF; border-radius: 8px; padding: 6px 12px; min-height: 36px; }}
+  button {{ cursor: pointer; }}
+  button:hover {{ border-color: #777; }}
+  button[aria-pressed=true] {{ border-color: #222; box-shadow: inset 0 0 0 1px #222; }}
+  button i {{ display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; vertical-align: -2px; }}
+  #save {{ background: #222; border-color: #222; color: #FFF; }}
+  input[type=color] {{ width: 56px; height: 36px; padding: 2px; border: 1px solid #C9C6BF; border-radius: 8px; background: #FFF; cursor: pointer; }}
+  input[type=text] {{ width: 104px; font-family: ui-monospace, Consolas, monospace; }}
+  input[aria-invalid=true] {{ border-color: #B00020; }}
+  fieldset {{ border: 0; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }}
+  legend {{ float: left; margin-right: 4px; }}
+  .card {{ margin: 0 0 24px; padding: 20px 24px 28px; border-radius: 12px; overflow-x: auto; }}
+  .white {{ background: #FFFFFF; color: #444; }}
+  .dark  {{ background: #161616; color: #BDBAB3; }}
+  .kraft {{ background: #D8C3A5; color: #3D3223; }}
+  table {{ border-collapse: collapse; }}
+  th {{ font-weight: 400; font-size: 12px; text-align: left; white-space: nowrap; padding: 0 28px 8px 0; }}
+  td {{ padding: 12px 28px 12px 0; vertical-align: middle; min-width: 268px; }}
+  .corner {{ min-width: 0; padding: 0; }}
+  tbody th {{ padding-bottom: 0; }}
+  .logo {{ display: block; width: var(--s); height: auto; max-width: none; aspect-ratio: {w} / {h}; }}
+  body:has(#by-height:checked) .logo {{ width: auto; height: var(--s); }}
+  .s32 {{ --s: 32px; }} .s80 {{ --s: 80px; }} .s240 {{ --s: 240px; }}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="chili" viewBox="{box}">{body}</symbol></svg>
+<main>
+  <h1>Dumpling logo</h1>
+  <section class="panel">
+    <h2>Chili oil red</h2>
+    <div class="row">
+      <input type="color" id="pick" value="{RED.lower()}" autocomplete="off" aria-label="Pick a red">
+      <input type="text" id="hex" value="{RED}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Red colour code">
+      <button type="button" id="save">Download logo-chili.svg</button>
+    </div>
+    <div class="row">{swatch}</div>
+    <p>To keep a new red, download it and replace <code>dist/logo-chili.svg</code> with the new file.</p>
+  </section>
+  <fieldset>
+    <legend>Measure sizes by</legend>
+    <label><input type="radio" name="m" id="by-width" autocomplete="off" checked> width</label>
+    <label><input type="radio" name="m" id="by-height" autocomplete="off"> height</label>
+  </fieldset>{cards}
+</main>
+<script>
+  const $ = id => document.getElementById(id), swatches = document.querySelectorAll('[data-red]');
+  let red = '{RED}';
+  function setRed(value) {{
+    const v = value.trim().replace(/^#?/, '#').toUpperCase(), ok = /^#[0-9A-F]{{6}}$/.test(v);
+    $('hex').setAttribute('aria-invalid', !ok);
+    if (!ok) return;
+    red = v;
+    document.documentElement.style.setProperty('--chili', v);
+    $('pick').value = v.toLowerCase();
+    if (document.activeElement !== $('hex')) $('hex').value = v;
+    swatches.forEach(b => b.setAttribute('aria-pressed', b.dataset.red.toUpperCase() === v));
+  }}
+  function logoFile() {{
+    const s = $('chili');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', red)}}</svg>`;
+  }}
+  $('pick').addEventListener('input', e => setRed(e.target.value));
+  $('hex').addEventListener('input', e => setRed(e.target.value));
+  $('hex').addEventListener('blur', () => {{ $('hex').value = red; setRed(red); }});
+  swatches.forEach(b => b.addEventListener('click', () => setRed(b.dataset.red)));
+  $('save').addEventListener('click', () => {{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([logoFile()], {{ type: 'image/svg+xml' }}));
+    a.download = 'logo-chili.svg';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }});
+  setRed(red);
+</script>
+</body>
+</html>
+''')
