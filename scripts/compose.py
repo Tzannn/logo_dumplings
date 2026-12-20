@@ -1,7 +1,7 @@
 """Needs: pip install numpy opencv-python-headless scipy
 
-Redraw draft 1 with dumpling_2's arms and dumpling_3's towel, then add the
-smile, the shorter plate, the oil shine, the steam and the coriander resting on the rim.
+Redraw draft 1 with new arms and dumpling_3's towel, then add the smile, the shorter
+plate, the oil shine, the steam and the coriander held in the soup. Left and right are the dumpling's own.
 Coordinates are in a 2x crop of draft 1: orig = p/2 + (1640,330).
 Result: img, with the soup (RED) and the lines (INK) kept apart; trace.py gives them their final colour."""
 import numpy as np, cv2
@@ -38,32 +38,32 @@ top=T([(392,969,16),(372,974,17),(359,960,18),(378,934,19),(450,913,18),(545,905
 fill(top,WHITE,True); brush(top)
 brush(T([(510,1008,13),(555,992,12),(600,983,11),(650,979,8)]))
 
-# ---- left arm (dumpling_2) ----
+# ---- the dumpling's right arm (left side of the picture): from dumpling_right_arm.jpeg, reaching into the soup ----
 fill([(462,350),(380,372),(230,385),(125,460),(92,498),(84,600),(62,655),(82,697),(190,695),(262,640),(330,620),(462,618),(490,600),(470,560),(440,500),(470,440),(490,385)],WHITE)
-fill([(40,610),(475,604),(512,662),(440,640),(270,664),(190,705),(80,706),(74,688),(50,650)],RED)
+fill([(40,610),(475,604),(512,662),(440,640),(300,655),(286,716),(190,716),(80,706),(74,688),(50,650)],RED)
 brush([(50,487,20),(200,487,19),(330,486,18)])            # back rim restored
 brush([(60,528,8),(220,527,8),(330,528,7)])
 brush([(20,613,14),(90,610,13),(200,608,13),(340,605,13),(478,602,12)])
-L_out=[(520,304,16),(484,331,19),(468,362,19),(440,402,20),(400,434,20),(335,468,20),(245,525,20),(165,592,20),(105,648,19),(92,684,18)]
-L_in=[(92,684,18),(122,696,17),(172,680,16),(222,664,16),(270,668,16),(288,650,16),(290,612,15),(312,574,14),(352,545,10),(378,532,5)]
-fill([*curve(L_out)[:,:2],*curve(L_in)[:,:2],(370,562),(420,575),(470,602),(520,645),(497,560),(497,340)],WHITE)
-brush(L_out); brush(L_in)
-brush([(318,566,13),(370,564,16),(425,578,18),(472,608,19),(508,645,19),(545,674,18),(590,690,17)])
+hold_out=[(520,304,16),(484,331,19),(468,362,19),(440,402,20),(401,431,20),(346,448,20),(287,464,20),(232,494,20),(184,532,20),(141,576,20),(110,616,19),(94,652,18)]
+hold_in=[(94,652,18),(98,680,17),(126,686,17),(158,673,16),(193,654,16),(211,647,16),(228,653,16),(247,660,16),(262,642,16),(269,612,15),(281,587,14),(310,563,13),(345,547,9),(374,535,5)]
+fill([*curve(hold_out)[:,:2],*curve(hold_in)[:,:2],(370,562),(420,575),(470,602),(520,645),(497,560),(497,340)],WHITE)
+brush(hold_out); brush(hold_in)
+brush([(300,570,13),(335,563,15),(370,564,16),(425,578,18),(472,608,19),(508,645,19),(545,674,18),(590,690,17)])
+HAND=np.zeros(img.shape[:2],np.uint8)                # the stem tucks in behind this shape
+cv2.fillPoly(HAND,[np.round(np.vstack([curve(hold_out)[:,:2],curve(hold_in)[:,:2]])+[OX,OY]).astype(np.int32)],1)
+HAND=cv2.dilate(HAND,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(19,19)))>0
 
-# ---- right arm: from dumpling_2, bent at the elbow so the forearm rests on the plate's rim ----
+# ---- the dumpling's left arm (right side of the picture): from dumpling_2, bent at the elbow, forearm resting on the plate's rim ----
 fill([(1545,590),(1520,640),(1535,710),(1560,770),(1420,748),(1318,765),(1318,800),(1335,822),(1400,838),(1470,868),(1560,925),(1600,985),(1600,1060),(1640,1135),(1690,1158),(1735,1135),(1765,1060),(1798,905),(1770,868),(1745,822),(1690,756),(1600,668),(1572,615)],WHITE)
 fill([(1318,812),(1480,806),(1530,812),(1590,826),(1640,870),(1620,902),(1540,926),(1440,900)],RED)
 brush([(1490,943,14),(1540,928,15),(1600,908,15),(1660,885,14)])   # front rim restored
 brush([(1540,1004,14),(1580,992,16),(1660,962,17),(1740,915,18),(1785,880,19)])
 brush([(1530,1044,15),(1570,1022,16),(1625,990,15),(1680,955,14)])
-R_out=[(1548,500,17),(1566,532,18),(1570,565,19),(1573,605,19),(1600,652,20),(1658,706,20),(1718,764,20),(1762,832,20),(1769,892,20),(1742,946,20),(1688,987,19),(1622,1015,19),(1556,1033,19),(1504,1036,18)]
-R_in=[(1504,1036,18),(1474,1020,17),(1476,994,16),(1506,976,15),(1500,956,15),(1516,936,15),(1556,924,15),(1600,908,15),(1622,888,15),(1612,864,15),(1580,845,15),(1540,824,14),(1500,796,12),(1466,774,8),(1436,764,4)]
-fill([*curve(R_out)[:,:2],*curve(R_in)[:,:2],(1430,800),(1330,806),(1400,700),(1520,540)],WHITE)
-brush(R_out); brush(R_in)
+rest_out=[(1548,500,17),(1566,532,18),(1570,565,19),(1573,605,19),(1600,652,20),(1658,706,20),(1718,764,20),(1762,832,20),(1769,892,20),(1742,946,20),(1688,987,19),(1622,1015,19),(1556,1033,19),(1504,1036,18)]
+rest_in=[(1504,1036,18),(1474,1020,17),(1476,994,16),(1506,976,15),(1500,956,15),(1516,936,15),(1556,924,15),(1600,908,15),(1622,888,15),(1612,864,15),(1580,845,15),(1540,824,14),(1500,796,12),(1466,774,8),(1436,764,4)]
+fill([*curve(rest_out)[:,:2],*curve(rest_in)[:,:2],(1430,800),(1330,806),(1400,700),(1520,540)],WHITE)
+brush(rest_out); brush(rest_in)
 keep=rng.bit_generator.state; brush([(1628,886,9),(1650,879,8),(1670,864,4)]); rng.bit_generator.state=keep      # elbow crease; leaves the wobble of later strokes as it was
-HAND=np.zeros(img.shape[:2],np.uint8)                # the fan tucks in behind this shape
-cv2.fillPoly(HAND,[np.round(np.vstack([curve(R_out)[:,:2],curve(R_in)[:,:2]])+[OX,OY]).astype(np.int32)],1)
-HAND=cv2.dilate(HAND,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(27,27)))>0
 brush([(1230,818,13),(1285,816,17),(1340,810,18),(1400,807,18),(1460,808,16),(1512,818,13)])
 fill([(1412,536),(1444,536),(1453,640),(1428,642)],WHITE)
 brush([(1424,547,5),(1438,585,11),(1442,630,11),(1458,672,10),(1480,702,5)])   # pleat restored
@@ -125,6 +125,13 @@ for i in range(1,n):
     sl=np.s_[y-4:y+h+4,x-4:x+w+4]; m=lab[sl]==i; ring=(cv2.dilate(m.astype(np.uint8),np.ones((5,5)))>0)&~m
     if (img[sl][ring]==RED).all(-1).mean()>.5: MARKS[sl]|=m
 
+# the coriander goes where two flakes and a ripple were; the small flake is put back to its right
+n,lab,st,cen=cv2.connectedComponentsWithStats(MARKS.astype(np.uint8),connectivity=8)
+for x,y in [(309,975),(504,964),(375,670),(1262,902)]:
+    far=np.hypot(*(cen[1:]-[x+OX,y+OY]).T); i=far.argmin()+1; assert far.min()<12,(x,y)      # the mark centred there
+    m=lab==i; img[m]=RED; MARKS[m]=False
+before=img.copy(); fill([(621,966),(613,970),(609,977),(612,984),(619,988),(627,989),(635,988),(642,985),(646,980),(643,974),(636,970),(629,966),(621,966)],INK,True); MARKS|=(img!=before).any(-1)
+
 # ---- steam: curves lifted from the user's steam sketch, (width, points) ----
 region=lambda old:cv2.dilate((img!=old).any(-1).astype(np.uint8),np.ones((9,9)))>0      # where a part was just drawn
 before=img.copy()
@@ -146,7 +153,7 @@ for w,pts in WISPS:
     t=np.linspace(0,1,len(pts)); brush([(*q,4+(w-4)*np.sin(np.pi*k)**.6) for q,k in zip(pts,t)])
 STEAM=region(before)
 
-# ---- coriander, held by the right hand and resting on the plate's edge ----
+# ---- coriander, held in the dumpling's right hand and dipped into the soup ----
 # Each leaflet is a union of round bumps on a wedge: rounded teeth and deep notches, as on real coriander.
 BUMPS=[(0,.99,.125),(.16,.89,.115),(.18,.71,.090),(.50,.77,.085),(.62,.66,.115),(.68,.47,.105),(.53,.33,.095)]
 WEDGES=[[(0,0),(.11,.40),(.19,.72),(.12,.98),(0,1.02)],[(0,0),(.30,.18),(.56,.30),(.70,.50),(.60,.72),(.48,.76),(.12,.36)]]
@@ -165,23 +172,24 @@ def leaflet(base,deg,size):
     for v in ([(0,.14,10),(.01,.48,9),(0,.84,5)],[(.04,.26,8),(.24,.42,8),(.50,.57,5)],[(-.04,.26,8),(-.24,.42,8),(-.50,.57,5)]):
         brush([(*(put(x,y)-[OX,OY]),w) for x,y,w in v],WHITE)
 def along(p,deg,d): t=np.deg2rad(deg); return np.array(p)+d*np.array([np.sin(t),np.cos(t)])
-REST,FAN,STEM,SIZE,SPREAD,T0=(1640,934),-73,318,146,64,132   # start of the stem (behind the hand), direction (-90 = 9 o'clock), stem length, leaf size, spread, where the stem leaves the hand
+FORK,GRIP,FAN,SIZE,SPREAD=(321,803),(204,642),26,141,64     # where stem and leaves meet, where the stem is held, direction of the leaves (0 = 6 o'clock, 90 = 3 o'clock), leaf size, spread
 before=img; img=np.full_like(img,255)                # draw the sprig on its own sheet first
-FORK=along(REST,FAN,STEM); tip=along(FORK,FAN,SIZE*.46); L=along(FORK,FAN-SPREAD,SIZE*.2); Rt=along(FORK,FAN+SPREAD,SIZE*.2)
+tip=along(FORK,FAN,SIZE*.46); L=along(FORK,FAN-SPREAD,SIZE*.2); Rt=along(FORK,FAN+SPREAD,SIZE*.2)
 leaflet(L,FAN-SPREAD,SIZE*.8); leaflet(Rt,FAN+SPREAD,SIZE*.82); leaflet(tip,FAN,SIZE)
-brush([(*REST,16),(*along(REST,FAN,STEM*.5),16),(*FORK,15),(*along(tip,FAN,6),11)])          # one straight stem
-brush([(*FORK,11),(*along(L,FAN-SPREAD,6),10)]); brush([(*FORK,11),(*along(Rt,FAN+SPREAD,6),10)])
-sprig=(img==INK).all(-1); img=before.copy()
+mid=(np.array(GRIP)+FORK)/2; brush([(*GRIP,14),(*mid,15),(*FORK,15)])                       # one straight stem
+for p,deg in ((tip,FAN),(L,FAN-SPREAD),(Rt,FAN+SPREAD)): brush([(*FORK,14 if deg==FAN else 11),(*along(p,deg,6),10)])
+sprig=(img==INK).all(-1)
 n,lab,st,_=cv2.connectedComponentsWithStats(sprig.astype(np.uint8),connectivity=8); sprig&=st[lab,4]>400      # no stray crumbs
+img=np.full_like(img,255); brush([(150,587,11),(118,569,11),(84,551,11),(70,548,11),(58,554,11),(54,563,11),(60,570,11),(84,581,11),(112,595,11),(135,607,11)])
+end=(img==INK).all(-1); img=before.copy()            # the cut end of the stem, on the rim behind the hand
 E=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n))
-paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(61)),E(27))>0      # clean border around it, gaps between leaves included
-n,lab,st,_=cv2.connectedComponentsWithStats(MARKS.astype(np.uint8),connectivity=8)
-for i in np.unique(lab[(cv2.dilate(paper.astype(np.uint8),E(13))>0)&MARKS]):          # drop small ripples that would touch the border
-    if st[i,4]<1200: img[lab==i]=RED; MARKS[lab==i]=False
-img[paper]=WHITE; img[sprig]=INK
-img[HAND]=before[HAND]                               # the hand holds the end of the stem
-brush([(*along(REST,FAN,T0),15),(*along(REST,FAN,T0+25),16),(*along(REST,FAN,T0+60),16)])
-CORIANDER=(cv2.dilate(sprig.astype(np.uint8),E(9))>0)&~HAND
+paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(31)),E(25))      # clean border around it, so it stands out from the soup
+paper=cv2.GaussianBlur(cv2.morphologyEx(paper,cv2.MORPH_CLOSE,E(15)).astype(np.float32),(0,0),4)>.5
+n,lab,st,_=cv2.connectedComponentsWithStats((~paper).astype(np.uint8),connectivity=4); paper|=st[lab,4]<900   # no soup specks between the leaves
+assert not (paper&MARKS).any()
+img[paper]=WHITE; img[sprig|end]=INK
+img[HAND]=before[HAND]                               # the hand closes around the stem
+CORIANDER=(cv2.dilate((sprig|end).astype(np.uint8),E(9))>0)&~HAND
 
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]
