@@ -6,7 +6,7 @@ compose.py draws the logo; it is saved as dumpling-composite.png, and vtracer tu
 dumpling-raw.svg and, part by part, into dist/logo-*.svg. The three logos are the same drawing in
 one colour each: black, cream and chili red; only the coriander in the chili one is green. Each part
 keeps its name (steam, coriander, face, chili-oil, title ...), so it can be selected by name in Inkscape, Illustrator or Figma. preview.html is
-rebuilt at the end.
+rebuilt at the end, and so is Vernon_Logo_Pack, the folder with PNG, JPG, PDF and SVG files for the client.
 """
 import re, shutil, subprocess, numpy as np, cv2, vtracer
 import compose as C
@@ -61,4 +61,4 @@ print('viewBox',W,H,'ratio',round(W/H,2))
 
 svgo=[shutil.which('svgo')] if shutil.which('svgo') else [shutil.which('npx'),'--yes','svgo']
 subprocess.run([*svgo,'--quiet','--config','scripts/svgo.config.mjs','-f','dist'],check=True)
-import preview
+import preview, pack; pack.build()
