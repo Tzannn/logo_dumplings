@@ -3,7 +3,7 @@
 Redraw draft 1 with new arms and dumpling_3's towel, then add the smile, the shorter
 plate, the oil shine, the steam, the coriander held in the soup and the title. Left and right are the dumpling's own.
 Coordinates are in a 2x crop of draft 1: orig = p/2 + (1640,330).
-Result: img, with the soup (RED) and the lines (INK) kept apart, and CORIANDER; trace.py gives them their final colour."""
+Result: img, with the soup (RED) and the lines (INK) kept apart, CORIANDER and the blush; trace.py gives them their final colour."""
 import numpy as np, cv2
 from scipy.interpolate import CubicSpline
 from palette import CHILI
@@ -198,6 +198,15 @@ x=np.arange(OX-1430,OX+1230,20); edge=np.poly1d(np.polyfit((x-OX)/1000,[np.where
 m=np.zeros(img.shape[:2],np.uint8)
 for p in title(lambda x:edge((x-OX)/1000),x=OX-1339,gap=106,size=1.03): cv2.fillPoly(m,[np.round(p*16).astype(np.int32)],255,cv2.LINE_AA,4)
 before=img.copy(); img[cv2.GaussianBlur(m,(0,0),4)>127]=INK; TITLE=region(before)
+
+# ---- blush: kept apart, like the coriander, so the face itself stays untouched ----
+CHEEKS=[(800,455),(1200,525)]                        # just below and outside each eye
+CHEEK_SIZE,CHEEK_TILT=(290,135),11                   # chili logo: soft spots, wider than high, on the tilt of the face; trace.py draws them
+a=np.deg2rad(CHEEK_TILT); tilt=np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]])
+before=img; img=np.full_like(img,255)                # one-colour logos: three small lines on each cheek instead
+for c in CHEEKS:
+    for x,l in ((-25,14),(0,18),(25,14)): brush([(*(np.array([x-.42*y,y])@tilt+c),w) for y,w in ((l,7),(0,9.5),(-l,7))])
+BLUSH_LINES=(img==INK).all(-1); img=before
 
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]

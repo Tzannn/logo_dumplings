@@ -1,6 +1,6 @@
-"""Rebuild preview.html from dist/. The chili logo is embedded so its red and green can be changed live on the page."""
+"""Rebuild preview.html from dist/. The chili logo is embedded so its red, its green and the blush can be changed live on the page."""
 import re
-from palette import CHILI, HERB
+from palette import CHILI, HERB, BLUSH_FADE
 svg=open('dist/logo-chili.svg',encoding='utf8').read()
 box=re.search(r'viewBox="([^"]+)"',svg)[1]; mm=re.search(r'width="[^"]+" height="[^"]+"',svg)[0]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
 def live(part,name):
@@ -9,12 +9,22 @@ def live(part,name):
     tag=re.search(rf'<[^>]*id="{part}"[^>]*>',body)[0]; now=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()
     body=body.replace(tag,re.sub(r'fill="[^"]+"',f'fill="var(--{name})"',tag)); return now
 RED,GREEN=live('logo','chili'),live('coriander','herb')
+centre=re.search(r'<radialGradient id="blush-fade".*?(<stop[^>]*>)',body)[1]; BLUSH=re.search(r'stop-color="([^"]+)"',centre)[1].upper(); BLUSH='same' if BLUSH==RED else BLUSH      # 'same' = the same colour as the red
+strong=re.search(r'stop-opacity="([^"]+)"',centre); OPACITY=round(100*float(strong[1])) if strong else 100
+fade=lambda name,colour:f'<radialGradient id="{name}">'+''.join(f'<stop offset="{at:g}" stop-color="{colour}" stop-opacity="{share:g}"/>' for at,share in BLUSH_FADE)+'</radialGradient>'      # at full strength: the page multiplies it by the opacity
+body=re.sub(r'<radialGradient.*?</radialGradient>',fade('blush-fade','var(--blush)'),body); body=body.replace('<g id="blush"','<g id="blush" fill-opacity="var(--blush-opacity)"')
+spots=re.search(r'<g id="blush"[^>]*>(.*?)</g>',body)[1]
 REDS=[('Fresh chili oil',CHILI),('Bright street-stall','#E4391A'),('Dark, long-simmered','#A3200F'),('Your first red','#B8291E')]
 swatch=''.join(f'<button type="button" data-chili="{h}"><i style="background:{h}"></i>{n} <code>{h}</code></button>' for n,h in REDS)
 GREENS=[('Fresh coriander',HERB,'Recommended. A warm leaf green, clear on all three backgrounds.'),('Deep herb','#2F6B2A','Darker and calmer. Best on white and kraft paper.'),
         ('Spring onion','#7CB32A','The brightest. Best on dark backgrounds.'),('Jade','#178A5E','Cooler and more modern.'),('Green Sichuan pepper','#6C7A1F','A muted olive, like 藤椒.')]
 choice=''.join(f'''
       <button type="button" class="choice" data-herb="{h}"><svg class="close" viewBox="{box}" style="--herb:{h}" aria-hidden="true"><use href="#chili"/></svg><b>{n}</b><code>{h}</code><span>{t}</span></button>''' for n,h,t in GREENS)
+BLUSHES=[('Same as the red','same','Follows your chili red.'),('Rose','#E8476A','Cooler and sweeter.'),('Coral','#FF6B4A','Warmer and brighter.'),
+         ('Peach','#FF9A5C','Soft and sunny.'),('Berry','#B5174B','Deeper, like wine.')]
+def sample(i,h): return f'<defs>{fade(f"fade-{i}","var(--chili)" if h=="same" else h)}</defs><g fill="url(#fade-{i})" fill-opacity="var(--blush-opacity)">{spots}</g><use href="#chili" style="--blush-opacity:0"/>'      # its own blush under the logo, whose blush is switched off
+cheeks=''.join(f'''
+      <button type="button" class="choice" data-blush="{h}"><svg class="close" viewBox="{box}" aria-hidden="true">{sample(i,h)}</svg><b>{n}</b><code>{RED if h=="same" else h}</code><span>{t}</span></button>''' for i,(n,h,t) in enumerate(BLUSHES))
 def cell(n,s):
     if n=='chili': return f'<td><svg class="logo" viewBox="{box}" role="img" aria-label="chili logo, {s}px"><use href="#chili"/></svg></td>'
     return f'<td><img class="logo" src="dist/logo-{n}.svg" alt="{n} logo, {s}px"></td>'
@@ -38,7 +48,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dumpling logo preview</title>
 <style>
-  :root {{ --chili: {RED}; --herb: {GREEN}; }}
+  :root {{ --chili: {RED}; --herb: {GREEN}; --blush: {"var(--chili)" if BLUSH=="same" else BLUSH}; --blush-opacity: {OPACITY/100:g}; }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; padding: 32px 24px 64px; background: #ECEBE8; color: #222; font: 14px/1.5 system-ui, sans-serif; }}
   main {{ max-width: 960px; margin: 0 auto; }}
@@ -61,6 +71,10 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   button i {{ display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; vertical-align: -2px; }}
   #save {{ background: #222; border-color: #222; color: #FFF; }}
   input[type=color] {{ width: 56px; height: 36px; padding: 2px; border: 1px solid #C9C6BF; border-radius: 8px; background: #FFF; cursor: pointer; }}
+  input[type=number] {{ font: inherit; width: 64px; min-height: 36px; padding: 6px 8px; border: 1px solid #C9C6BF; border-radius: 8px; background: #FFF; color: inherit; }}
+  input[type=range] {{ width: 200px; height: 36px; margin: 0; accent-color: #222; cursor: pointer; }}
+  .opacity {{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }}
+  .now {{ margin: 0 0 12px; font-size: 12px; color: #555; }}
   input[type=text] {{ width: 104px; font-family: ui-monospace, Consolas, monospace; }}
   input[aria-invalid=true] {{ border-color: #B00020; }}
   fieldset {{ border: 0; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }}
@@ -84,6 +98,21 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
 <main>
   <h1>Dumpling logo</h1>
   <section class="panel">
+    <h2>Cheek blush</h2>
+    <div class="row">
+      <input type="color" id="blush-pick" value="{(RED if BLUSH=="same" else BLUSH).lower()}" autocomplete="off" aria-label="Pick a blush colour">
+      <input type="text" id="blush-hex" value="{RED if BLUSH=="same" else BLUSH}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Blush colour code">
+      <div class="opacity">
+        <label for="blush-slide">Opacity in the centre</label>
+        <input type="range" id="blush-slide" min="0" max="100" value="{OPACITY}" autocomplete="off">
+        <span><input type="number" id="blush-percent" min="0" max="100" value="{OPACITY}" autocomplete="off" aria-label="Opacity in the centre, in percent"> %</span>
+      </div>
+    </div>
+    <p class="now">In your logo now: {"same as the red" if BLUSH=="same" else BLUSH}, {OPACITY}% in the centre. It always fades to nothing before the edge; 20 to 30% looks natural.</p>
+    <div class="choices">{cheeks}
+    </div>
+  </section>
+  <section class="panel">
     <h2>Coriander green</h2>
     <div class="row">
       <input type="color" id="herb-pick" value="{GREEN.lower()}" autocomplete="off" aria-label="Pick a green">
@@ -102,7 +131,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   </section>
   <div class="row keep">
     <button type="button" id="save">Download logo-chili.svg</button>
-    <p>To keep new colours, download the file and replace <code>dist/logo-chili.svg</code> with it. The black and white logos stay one colour.</p>
+    <p>To keep your choices, download the file and replace <code>dist/logo-chili.svg</code> with it, then rebuild the logo pack so it matches. The black and white logos stay one colour.</p>
   </div>
   <fieldset>
     <legend>Measure sizes by</legend>
@@ -111,37 +140,63 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   </fieldset>{cards}
 </main>
 <script>
-  const $ = id => document.getElementById(id), colour = {{}};
+  const $ = id => document.getElementById(id), root = document.documentElement, colour = {{}}, setters = {{}};
   function control(name) {{
     const pick = $(name + '-pick'), hex = $(name + '-hex'), options = document.querySelectorAll(`[data-${{name}}]`);
-    function set(value) {{
-      const v = value.trim().replace(/^#?/, '#').toUpperCase(), ok = /^#[0-9A-F]{{6}}$/.test(v);
+    const set = setters[name] = value => {{
+      const same = value === 'same', v = same ? value : value.trim().replace(/^#?/, '#').toUpperCase(), ok = same || /^#[0-9A-F]{{6}}$/.test(v);
       hex.setAttribute('aria-invalid', !ok);
       if (!ok) return;
       colour[name] = v;
-      document.documentElement.style.setProperty('--' + name, v);
-      pick.value = v.toLowerCase();
-      if (document.activeElement !== hex) hex.value = v;
-      options.forEach(b => b.setAttribute('aria-pressed', b.dataset[name].toUpperCase() === v));
-    }}
+      root.style.setProperty('--' + name, same ? 'var(--chili)' : v);
+      const shown = same ? colour.chili : v;
+      pick.value = shown.toLowerCase();
+      if (document.activeElement !== hex) hex.value = shown;
+      options.forEach(b => b.setAttribute('aria-pressed', b.dataset[name] === v));
+      if (name === 'chili') {{                              // a blush that follows the red changes with it
+        document.querySelector('[data-blush=same] code').textContent = v;
+        if (colour.blush === 'same') setters.blush('same');
+      }}
+    }};
     pick.addEventListener('input', e => set(e.target.value));
     hex.addEventListener('input', e => set(e.target.value));
-    hex.addEventListener('blur', () => {{ hex.value = colour[name]; set(colour[name]); }});
+    hex.addEventListener('blur', () => {{ set(colour[name]); hex.value = pick.value.toUpperCase(); }});
     options.forEach(b => b.addEventListener('click', () => set(b.dataset[name])));
-    set(pick.value);
   }}
+  const slide = $('blush-slide'), percent = $('blush-percent');
+  let opacity;
+  function strength(value) {{
+    if (value === '' || isNaN(value)) return;
+    const n = Math.min(100, Math.max(0, Math.round(value)));
+    opacity = n / 100;
+    root.style.setProperty('--blush-opacity', opacity);
+    slide.value = n;
+    if (document.activeElement !== percent) percent.value = n;
+  }}
+  slide.addEventListener('input', e => strength(e.target.value));
+  percent.addEventListener('input', e => strength(e.target.value));
+  percent.addEventListener('blur', () => {{ percent.value = slide.value; }});
   function logoFile() {{
-    const s = $('chili');
+    const s = $('chili').cloneNode(true), shade = colour.blush === 'same' ? colour.chili : colour.blush;
+    s.querySelectorAll('#blush-fade stop').forEach(stop => {{              // the finished gradient, with colour and opacity built in
+      stop.setAttribute('stop-color', shade);
+      stop.setAttribute('stop-opacity', +(stop.getAttribute('stop-opacity') * opacity).toFixed(3));
+    }});
+    s.querySelector('#blush').removeAttribute('fill-opacity');
     return `<svg xmlns="http://www.w3.org/2000/svg" {mm} viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', colour.chili).replace('var(--herb)', colour.herb)}}</svg>`;
   }}
-  // zoom the five samples in on the coriander
-  const samples = document.querySelectorAll('.close'), part = samples[0].appendChild($('coriander').cloneNode(true)), at = part.getBBox(), side = Math.max(at.width, at.height) * 1.3;
-  part.remove();
-  samples.forEach(s => {{
-    s.setAttribute('viewBox', [at.x + at.width / 2 - side * .625, at.y + at.height / 2 - side / 2, side * 1.25, side].join(' '));
-    const [, , w, h] = $('chili').getAttribute('viewBox').split(' ');
-    s.firstElementChild.setAttribute('width', w); s.firstElementChild.setAttribute('height', h);
-  }});
+  // zoom the samples in on the part they show
+  const [, , width, height] = $('chili').getAttribute('viewBox').split(' ');
+  function zoom(name, id, space) {{
+    const samples = document.querySelectorAll(`[data-${{name}}] .close`), part = samples[0].appendChild($(id).cloneNode(true)), at = part.getBBox(), high = Math.max(at.width / 1.25, at.height) * space;
+    part.remove();
+    samples.forEach(s => {{
+      s.setAttribute('viewBox', [at.x + at.width / 2 - high * .625, at.y + at.height / 2 - high / 2, high * 1.25, high].join(' '));
+      const logo = s.querySelector('use');
+      logo.setAttribute('width', width); logo.setAttribute('height', height);
+    }});
+  }}
+  zoom('herb', 'coriander', 1.3); zoom('blush', 'blush', 1.05);
   $('save').addEventListener('click', () => {{
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([logoFile()], {{ type: 'image/svg+xml' }}));
@@ -149,7 +204,8 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }});
-  control('chili'); control('herb');
+  ['chili', 'herb', 'blush'].forEach(control);
+  setters.chili('{RED}'); setters.herb('{GREEN}'); setters.blush('{BLUSH}'); strength({OPACITY});
 </script>
 </body>
 </html>

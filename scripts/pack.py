@@ -4,7 +4,7 @@ Needs: pip install numpy opencv-python-headless   and Chrome or Edge (it prints 
 The pictures and the print PDFs are drawn straight from the SVGs, so the pack always matches dist/."""
 import cmath, math, re, shutil, subprocess, tempfile, time, zlib, xml.etree.ElementTree as ET, numpy as np, cv2
 from pathlib import Path
-from palette import INKS
+from inks import inks
 
 PACK=Path('Vernon_Logo_Pack'); PHONE,PRINT,WEB='01_Phone_and_Social','02_For_Print_Shops','03_For_Web_and_Designers'
 PNG_WIDTH=3000        # pixels: sharp on any screen, and up to 25 cm wide on paper
@@ -50,15 +50,21 @@ def steps(d):
             out+=new; p=q; before=k
     return out
 class Logo:
-    """One logo from dist/: its shapes as (colour, steps) in drawing order, and its size."""
+    """One logo from dist/: its shapes as (colour, steps) in drawing order, the soft spots of the blush, and its size."""
     def __init__(self,name):
         self.name=name; self.file=Path('dist')/f'logo-{name}.svg'; self.text=self.file.read_text(encoding='utf8'); root=ET.fromstring(self.text)
-        self.w,self.h=map(float,root.get('viewBox').split()[2:]); self.mm=float(root.get('width').removesuffix('mm')); assert 'transform' not in self.text
+        self.w,self.h=map(float,root.get('viewBox').split()[2:]); self.mm=float(root.get('width').removesuffix('mm'))
+        fades={g.get('id'):[(float(s.get('offset')),s.get('stop-color').upper(),float(s.get('stop-opacity',1))) for s in g] for g in root.iter() if g.tag.endswith('radialGradient')}
+        self.fill={}; self.spots=[]                      # colour of every named part; soft spots as (centre x, y, radius x, y, turn, fade)
         def walk(el,fill=None):
-            fill=el.get('fill',fill)
-            if el.tag.endswith('path'): yield fill.upper(),steps(el.get('d'))
+            fill=el.get('fill',fill); kind=el.tag.split('}')[-1]
+            if el.get('id') and fill: self.fill[el.get('id')]=fill.upper()
+            if kind=='path': assert not el.get('transform'); yield fill.upper(),steps(el.get('d'))
+            if kind=='ellipse':
+                turn=re.fullmatch(r'rotate\(([-\d.]+)[ ,]([-\d.]+)[ ,]([-\d.]+)\)',el.get('transform')); spot=[float(el.get(k)) for k in ('cx','cy','rx','ry')]; assert abs(float(turn[2])-spot[0])+abs(float(turn[3])-spot[1])<1
+                self.spots.append((*spot,float(turn[1]),fades[re.fullmatch(r'url\(#(.+)\)',fill)[1]]))
             for c in el: yield from walk(c,fill)
-        self.shapes=list(walk(root)); self.colours=list(dict.fromkeys(c for c,_ in self.shapes))
+        self.shapes=list(walk(root)); self.colours=list(dict.fromkeys(c for c,_ in self.shapes)); self.colour=self.fill['logo']
     def outlines(self,shape):
         """The shape as closed polygons, fine enough for any size used here."""
         rings=[]
@@ -76,11 +82,15 @@ class Logo:
 rgb=lambda h:tuple(int(h[i:i+2],16) for i in (1,3,5))
 def picture(logo,width,height,scale,left=0,top=0):
     """Draw the logo at 4x size, then shrink it for smooth edges. Returns its colour and how solid each pixel is (0 to 1)."""
-    big=np.zeros((height*4,width*4),np.uint8)
+    big=np.zeros((height*4,width*4),np.uint8); bgr=lambda h:np.array(rgb(h)[::-1],np.float32)
     for colour,shape in logo.shapes: cv2.fillPoly(big,[np.round((o*scale+[left,top])*64-8).astype(np.int32) for o in logo.outlines(shape)],logo.colours.index(colour)+1,cv2.LINE_8,4)
     cover=[cv2.resize((big==i+1).astype(np.uint8)*255,(width,height),interpolation=cv2.INTER_AREA).astype(np.float32)/255 for i in range(len(logo.colours))]
-    solid=sum(cover); mix=sum(c[...,None]*np.array(rgb(h)[::-1],np.float32) for c,h in zip(cover,logo.colours))
-    return np.where(solid[...,None]>0,mix/np.maximum(solid,1e-6)[...,None],np.array(rgb(logo.colours[0])[::-1],np.float32)),np.minimum(solid,1)      # see-through pixels keep the logo's colour, so no dark rim can appear
+    solid=np.minimum(sum(cover),1); mix=sum(c[...,None]*bgr(h) for c,h in zip(cover,logo.colours))
+    for cx,cy,rx,ry,turn,fade in logo.spots:             # the blush lies under everything else
+        a=math.radians(turn); far=max(rx,ry); (x0,x1),(y0,y1)=[[int(np.clip((c+d)*scale+o,0,n)) for d in (-far,far)] for c,o,n in ((cx,left,width),(cy,top,height))]
+        x=(np.arange(x0,x1)+.5-left)/scale-cx; y=((np.arange(y0,y1)+.5-top)/scale-cy)[:,None]; r=np.hypot((x*math.cos(a)+y*math.sin(a))/rx,(y*math.cos(a)-x*math.sin(a))/ry)
+        glow=(np.interp(r,[s[0] for s in fade],[s[2] for s in fade])*(1-solid[y0:y1,x0:x1])).astype(np.float32); mix[y0:y1,x0:x1]+=glow[...,None]*bgr(fade[0][1]); solid[y0:y1,x0:x1]+=glow
+    return np.where(solid[...,None]>0,mix/np.maximum(solid,1e-6)[...,None],bgr(logo.colour)),solid      # see-through pixels keep the logo's colour, so no dark rim can appear
 def save(path,img,*options):
     ok,data=cv2.imencode(path.suffix,img,list(options)); assert ok; path.write_bytes(data.tobytes())
 def png(logo,path):
@@ -90,17 +100,26 @@ def avatar(logo,path):
     save(path,np.round(colour*s+255*(1-s)).astype(np.uint8),cv2.IMWRITE_JPEG_QUALITY,95,cv2.IMWRITE_JPEG_SAMPLING_FACTOR,cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444)
 
 # ---- PDFs for print shops: only outlines and CMYK inks, no fonts and no pictures ----
+on_paper=lambda h,strength:'#%02X%02X%02X'%tuple(round(255+(v-255)*strength) for v in rgb(h))      # how a see-through colour looks on white
 def vector_pdf(logo,path):
-    missing=[c for c in logo.colours if c not in INKS]
-    if missing: raise SystemExit(f'No printing inks yet for {", ".join(missing)} in {logo.file}: add them to INKS in scripts/palette.py')
-    k=logo.mm/logo.w*72/25.4; xy=lambda *ps:' '.join(f'{round(v,2):g}' for p in ps for v in (p.real,p.imag)); ink=None; draw=[f'{k:.6f} 0 0 {-k:.6f} 0 {logo.h*k:.4f} cm']
+    k=logo.mm/logo.w*72/25.4; xy=lambda *ps:' '.join(f'{round(v,2):g}' for p in ps for v in (p.real,p.imag)); ink=None; draw=[f'{k:.6f} 0 0 {-k:.6f} 0 {logo.h*k:.4f} cm']; more=[]; extra=''
+    peak=logo.spots[0][5][0][2] if logo.spots else 0
+    if peak:                                             # the blush: one ink mix, let through by a soft mask that fades like the gradient. The mix is
+        fade=logo.spots[0][5]; tone=fade[0][1]           # halfway between the colour itself and its tint, so the cheeks stay warm both in print and in PDF viewers
+        mix=[min((a+b/peak)/2,100)/100 for a,b in zip(inks(tone),inks(on_paper(tone,peak)))]; draw+=['q /Soft gs',' '.join(f'{v:.3g}' for v in mix)+' k']; mask=[]
+        for cx,cy,rx,ry,turn,_ in logo.spots:
+            c=complex(cx,cy); e=cmath.exp(1j*math.radians(turn)); p,q=c+rx*e,c-rx*e; mask.append(f'q {xy(rx*e,ry*e*1j,c)} cm /Fade sh Q'); draw+=[f'{xy(p)} m',*(f'{xy(*s[1:])} c' for s in arc(p,q,rx,ry,turn,0,1)+arc(q,p,rx,ry,turn,0,1)),'h f']
+        draw.append('Q'); mask='\n'.join(mask).encode(); table=b''.join(round(v*65535).to_bytes(2,'big') for v in np.interp(np.linspace(0,1,129),[s[0] for s in fade],[s[2] for s in fade]))
+        more=[f'<< /Type /XObject /Subtype /Form /BBox [0 0 {logo.w:g} {logo.h:g}] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /Fade << /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 0 0 0 1] /Function 7 0 R >> >> >> /Length {len(mask)} >>\nstream\n'.encode()+mask+b'\nendstream',
+              f'<< /FunctionType 0 /Domain [0 1] /Range [0 1] /Size [129] /BitsPerSample 16 /Length {len(table)} >>\nstream\n'.encode()+table+b'\nendstream']
+        extra='/ExtGState << /Soft << /SMask << /S /Luminosity /G 6 0 R >> >> >>'
     for colour,shape in logo.shapes:
-        if colour!=ink: draw.append(' '.join(f'{v/100:g}' for v in INKS[colour])+' k'); ink=colour
+        if colour!=ink: draw.append(' '.join(f'{v/100:g}' for v in inks(colour))+' k'); ink=colour
         draw+=['h' if s[0]=='Z' else f'{xy(*s[1:])} {s[0].lower()}' for s in shape]+['f']
-    data=zlib.compress('\n'.join(draw).encode(),9); box=f'[0 0 {logo.w*k:.3f} {logo.h*k:.3f}]'; title='\ufeff'+f'抄舒服 logo, {logo.name} version'
+    data=zlib.compress('\n'.join(draw).encode(),9); box=f'[0 0 {logo.w*k:.3f} {logo.h*k:.3f}]'; title='\ufeff'+f'抄舒服 logo, {logo.name} version'; group='/Group << /S /Transparency /CS /DeviceCMYK >> ' if more else ''
     objects=[b'<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /DisplayDocTitle true >> >>',b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-             f'<< /Type /Page /Parent 2 0 R /MediaBox {box} /TrimBox {box} /Resources << >> /Contents 4 0 R >>'.encode(),
-             f'<< /Length {len(data)} /Filter /FlateDecode >>\nstream\n'.encode()+data+b'\nendstream',f'<< /Title <{title.encode("utf-16-be").hex()}> >>'.encode()]
+             f'<< /Type /Page /Parent 2 0 R /MediaBox {box} /TrimBox {box} {group}/Resources << {extra} >> /Contents 4 0 R >>'.encode(),
+             f'<< /Length {len(data)} /Filter /FlateDecode >>\nstream\n'.encode()+data+b'\nendstream',f'<< /Title <{title.encode("utf-16-be").hex()}> >>'.encode(),*more]
     out=b'%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'; at=[]
     for i,o in enumerate(objects,1): at.append(len(out)); out+=b'%d 0 obj\n'%i+o+b'\nendobj\n'
     out+=b'xref\n0 %d\n0000000000 65535 f \n'%(len(objects)+1)+b''.join(b'%010d 00000 n \n'%a for a in at)+b'trailer\n<< /Size %d /Root 1 0 R /Info 5 0 R >>\nstartxref\n%d\n%%%%EOF\n'%(len(objects)+1,len(out))
@@ -129,9 +148,9 @@ figcaption { margin-top: 1.8mm } figcaption span { display: block; color: #5C575
 def overview(logos,path):
     chili,black,white=logos
     def inline(logo,box=None):
-        tag=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box or f"0 0 {logo.w:g} {logo.h:g}"}" role="img" aria-label="{logo.name} logo">'; return re.sub(r' id="[^"]*"','',re.sub(r'<svg[^>]*>',tag,logo.text,count=1))
-    x,y,r=chili.circle(); r/=CIRCLE; red,green=chili.colours; ink=lambda h:' '.join(map(str,INKS[h])) if h in INKS else 'ask your print shop'
-    def chip(name,h): return f'<div><div class="chip{" light" if min(rgb(h))>200 else ""}" style="background:{h}"></div><b>{name}</b><div class="hex">{h}</div><div class="codes">RGB {" ".join(map(str,rgb(h)))}<br>CMYK {ink(h)}</div></div>'
+        tag=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box or f"0 0 {logo.w:g} {logo.h:g}"}" role="img" aria-label="{logo.name} logo">'; return re.sub(r'(<(?:g|path)\b[^>]*?) id="[^"]*"',r'\1',re.sub(r'<svg[^>]*>',tag,logo.text,count=1))
+    x,y,r=chili.circle(); r/=CIRCLE; red,green,(_,blush,peak)=chili.colour,chili.fill['coriander'],chili.spots[0][5][0]
+    def chip(name,h,more=''): return f'<div><div class="chip{" light" if min(rgb(h))>200 else ""}" style="background:{h}"></div><b>{name}</b><div class="hex">{h}</div><div class="codes">RGB {" ".join(map(str,rgb(h)))}<br>CMYK {" ".join(map(str,inks(h)))}{more}</div></div>'
     page=f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Vernon Logo Pack</title><style>{CSS}</style></head><body>
 <h1>Vernon Logo Pack</h1>
 <p class="lead">Every version of the logo, its colours, and which folder to open.</p>
@@ -142,7 +161,7 @@ def overview(logos,path):
 <figure><div class="panel soft"><div class="round">{inline(chili,f"{x-r:.0f} {y-r:.0f} {2*r:.0f} {2*r:.0f}")}</div></div><figcaption><b>avatar-chili</b><span>Profile picture for social media and WhatsApp.</span></figcaption></figure>
 </div>
 <h2>Colours</h2>
-<div class="colours">{chip("Chili red",red)}{chip("Coriander green",green)}{chip("Black",black.colours[0])}{chip("Cream white",white.colours[0])}</div>
+<div class="colours">{chip("Chili red",red,f"<br>Cheeks: {blush}, {peak:.0%} fade" if peak else "")}{chip("Coriander green",green)}{chip("Black",black.colour)}{chip("Cream white",white.colour)}</div>
 <h2>Which folder do I open?</h2>
 <div class="folders">
 <div><b>{PHONE}</b><p>For everyday use. The PNG logos have a see-through background. On WhatsApp, send them as a document to keep it.</p></div>
