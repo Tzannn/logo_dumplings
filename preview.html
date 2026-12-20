@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dumpling logo preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px 64px; background: #ECEBE8; color: #222; font: 14px/1.5 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  fieldset { border: 0; margin: 0 0 24px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  legend { float: left; margin-right: 4px; }
+  .card { margin: 0 0 24px; padding: 20px 24px 28px; border-radius: 12px; overflow-x: auto; }
+  .white { background: #FFFFFF; color: #444; }
+  .dark  { background: #161616; color: #BDBAB3; }
+  .kraft { background: #D8C3A5; color: #3D3223; }
+  h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+  table { border-collapse: collapse; }
+  th { font-weight: 400; font-size: 12px; text-align: left; white-space: nowrap; padding: 0 28px 8px 0; }
+  td { padding: 12px 28px 12px 0; vertical-align: middle; min-width: 268px; }
+  tbody th { padding-bottom: 0; }
+  img { display: block; width: var(--s); height: auto; max-width: none; }
+  body:has(#by-height:checked) img { width: auto; height: var(--s); }
+  .s32 { --s: 32px; } .s80 { --s: 80px; } .s240 { --s: 240px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dumpling logo</h1>
+  <fieldset>
+    <legend>Measure sizes by</legend>
+    <label><input type="radio" name="m" id="by-width" checked> width</label>
+    <label><input type="radio" name="m" id="by-height"> height</label>
+  </fieldset>
+  <section class="card white">
+    <h2>White #FFFFFF</h2>
+    <table>
+      <thead><tr><td style="min-width:0;padding:0"></td><th scope="col">logo-black</th><th scope="col">logo-white</th><th scope="col">logo-chili</th></tr></thead>
+      <tbody>
+      <tr class="s32"><th scope="row">32px</th><td><img src="dist/logo-black.svg" alt="black logo, 32px"></td><td><img src="dist/logo-white.svg" alt="white logo, 32px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 32px"></td></tr>
+      <tr class="s80"><th scope="row">80px</th><td><img src="dist/logo-black.svg" alt="black logo, 80px"></td><td><img src="dist/logo-white.svg" alt="white logo, 80px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 80px"></td></tr>
+      <tr class="s240"><th scope="row">240px</th><td><img src="dist/logo-black.svg" alt="black logo, 240px"></td><td><img src="dist/logo-white.svg" alt="white logo, 240px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 240px"></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="card dark">
+    <h2>Dark charcoal #161616</h2>
+    <table>
+      <thead><tr><td style="min-width:0;padding:0"></td><th scope="col">logo-black</th><th scope="col">logo-white</th><th scope="col">logo-chili</th></tr></thead>
+      <tbody>
+      <tr class="s32"><th scope="row">32px</th><td><img src="dist/logo-black.svg" alt="black logo, 32px"></td><td><img src="dist/logo-white.svg" alt="white logo, 32px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 32px"></td></tr>
+      <tr class="s80"><th scope="row">80px</th><td><img src="dist/logo-black.svg" alt="black logo, 80px"></td><td><img src="dist/logo-white.svg" alt="white logo, 80px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 80px"></td></tr>
+      <tr class="s240"><th scope="row">240px</th><td><img src="dist/logo-black.svg" alt="black logo, 240px"></td><td><img src="dist/logo-white.svg" alt="white logo, 240px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 240px"></td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="card kraft">
+    <h2>Kraft paper #D8C3A5</h2>
+    <table>
+      <thead><tr><td style="min-width:0;padding:0"></td><th scope="col">logo-black</th><th scope="col">logo-white</th><th scope="col">logo-chili</th></tr></thead>
+      <tbody>
+      <tr class="s32"><th scope="row">32px</th><td><img src="dist/logo-black.svg" alt="black logo, 32px"></td><td><img src="dist/logo-white.svg" alt="white logo, 32px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 32px"></td></tr>
+      <tr class="s80"><th scope="row">80px</th><td><img src="dist/logo-black.svg" alt="black logo, 80px"></td><td><img src="dist/logo-white.svg" alt="white logo, 80px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 80px"></td></tr>
+      <tr class="s240"><th scope="row">240px</th><td><img src="dist/logo-black.svg" alt="black logo, 240px"></td><td><img src="dist/logo-white.svg" alt="white logo, 240px"></td><td><img src="dist/logo-chili.svg" alt="chili logo, 240px"></td></tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+</body>
+</html>
