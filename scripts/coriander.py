@@ -1,7 +1,7 @@
-"""The coriander sprig, redrawn as smooth curves from the user's picture coriander_2.jpeg.
+"""The coriander sprig, redrawn as smooth curves from the user's pictures: three leaves from coriander_2.jpeg and a fourth from coriander_1.jpeg.
 
-Units: 12 per pixel of that picture, y points down. Leaves are closed outlines, 'c' marks a sharp notch between two teeth;
-veins are centre lines of (x, y, width). To change its place, size or angle, see place() in compose.py."""
+Units: 12 per pixel of coriander_2 (11 per pixel of coriander_1 for the fourth leaf), y points down. Leaves are closed outlines,
+'c' marks a sharp notch between two teeth; veins are centre lines of (x, y, width). Place, size, angle and thickness are set in compose.py."""
 import numpy as np
 from scipy.interpolate import CubicSpline
 
@@ -22,6 +22,12 @@ VEINS=[[(1010,524,10),(800,552,16),(560,586,17),(340,630,14),(140,686,7)],[(700,
        [(1150,438,12),(1010,350,17),(860,290,14),(700,268,13),(560,276,6)],[(1080,396,8),(1000,270,14),(960,120,6)],[(860,290,6),(760,200,9),(700,120,5)],
        [(1262,560,10),(1300,690,15),(1350,860,19),(1380,960,17),(1386,1060,7)],[(1286,680,8),(1256,790,17),(1204,920,8)],[(1370,900,6),(1420,1000,15),(1466,1110,8)],[(1400,660,10),(1510,620,16),(1640,592,7)],[(1440,656,6),(1600,690,11),(1720,690,5)],
        [(1196,700,6),(1100,760,9),(1020,850,5)],[(1420,880,6),(1520,940,10),(1600,984,5)]]
+# the fourth leaf, with a place of its own on the stem
+EXTRA_START=(1010,470)                               # where its stalk leaves the stem
+EXTRA=[(985,425),(946,396),(922,356),(921,318),(933,284),(937,248),(914,210),(906,172),(893,140),(866,132),(848,106),(818,90),(790,91),(779,114),(774,148),(762,172,'c'),(744,148),(724,114),(698,84),(652,65),(626,76),(618,100,'c'),
+       (586,87),(548,76),(518,90),(513,124),(533,168,'c'),(500,180),(483,206),(496,242),(530,270),(566,290,'c'),(540,302),(528,330),(542,362),(592,391),(652,415),(722,423),(792,428),(862,440),(902,458),(930,476)]
+EXTRA_STALK=[(1010,470,17),(925,436,19)]             # widths here are already in logo units
+EXTRA_VEINS=[[(950,448,12),(840,352,17),(730,246,15),(640,130,6)],[(870,384,7),(846,262,12),(806,140,5)],[(800,316,6),(700,290,10),(575,322,5)],[(716,232,5),(630,200,9),(530,204,5)]]
 
 def outline(pts,n=14):
     """Closed curve through the points: round everywhere, but sharp at the notches."""

@@ -158,20 +158,27 @@ STEAM=region(before)
 # ---- coriander (drawn in coriander.py), held in the dumpling's right hand and hanging into the soup ----
 # It is kept out of img, as layers of its own with their own colours. It runs on under the outline of the hand, which is drawn
 # over it, so the colours meet without a gap. The one-colour logos show the leaves as bare paper with the veins drawn in.
-SPRIG,TURN,SIZE=(268,800),np.deg2rad(-86),.232       # where the leaves meet the stem, angle, size
-place=lambda p:(np.asarray(p,float)[:,:2]-sprig.FORK)*SIZE@np.array([[np.cos(TURN),np.sin(TURN)],[-np.sin(TURN),np.cos(TURN)]])+SPRIG+[OX,OY]
+SPRIG,TURN,SIZE=(268,800),-86,.232                   # where the three lower leaves meet the stem, angle in degrees, size
+EXTRA,EXTRA_TURN,EXTRA_SIZE=(244,760),-42,.285       # the same for the fourth leaf, which grows a little higher up, on the left
+THICK=1.3                                            # stem and stalks: this many times as thick as in the picture; the veins get half of that extra,
+GROW=2                                               # and every leaf grows by this many units all around
+def place(p,start=sprig.FORK,at=SPRIG,turn=TURN,size=SIZE):
+    a=np.deg2rad(turn); return (np.asarray([q[:2] for q in p],float)-start)*size@np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]])+at+[OX,OY]
+extra=lambda p:place(p,sprig.EXTRA_START,EXTRA,EXTRA_TURN,EXTRA_SIZE)
 sheet=lambda:np.zeros(img.shape[:2],np.uint8); soft=lambda m:cv2.GaussianBlur(m.astype(np.float32),(0,0),2.5)>.5
-def shape(m,pts,v=1): cv2.fillPoly(m,[np.round(place(sprig.outline(pts))*16).astype(np.int32)],v,cv2.LINE_8,4)
+def shape(m,xy,v=1): cv2.fillPoly(m,[np.round(xy*16).astype(np.int32)],v,cv2.LINE_8,4)
 def stroke(m,xy,w):
     for (x,y),k in zip(xy,w): cv2.circle(m,(int(x*16),int(y*16)),int(k*8),1,-1,cv2.LINE_8,4)
-leaves={n:sheet() for n in ('END','TOP','SIDE')}
-for n,m in leaves.items(): shape(m,getattr(sprig,n))
-shape(leaves['SIDE'],sprig.SLIT,0); leaf=leaves['END']|leaves['TOP']|leaves['SIDE']; stub=sheet(); veins=sheet()
-for pts in sprig.JOINTS: q=sprig.line(pts); stroke(leaf,place(q),q[:,2]*SIZE)
-q=sprig.line([(212,642,17),(228,724,16),(*SPRIG,14)]); stroke(leaf,q[:,:2]+[OX,OY],q[:,2])                    # the stem, gently curved
-q=sprig.line([(150,600,17),(100,574,17),(62,556,17)]); stroke(stub,q[:,:2]+[OX,OY],q[:,2])                    # its cut end, on the rim behind the hand
-for pts in sprig.VEINS: q=sprig.line(pts); stroke(veins,place(q),np.maximum(q[:,2]*SIZE*2,5))
-veins|=cv2.morphologyEx(leaves['TOP'],cv2.MORPH_GRADIENT,np.ones((7,7),np.uint8))&leaves['END']               # where one leaf lies on another
+def leaf_shape(xy): m=sheet(); shape(m,xy); return cv2.dilate(m,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*GROW+1,2*GROW+1)))
+END,TOP,SIDE=(leaf_shape(place(sprig.outline(p))) for p in (sprig.END,sprig.TOP,sprig.SIDE)); shape(SIDE,place(sprig.outline(sprig.SLIT)),0)
+leaf=END|TOP|SIDE|leaf_shape(extra(sprig.outline(sprig.EXTRA))); stub=sheet(); veins=sheet()
+for pts in sprig.JOINTS: q=sprig.line(pts); stroke(leaf,place(q),q[:,2]*SIZE*THICK)
+q=sprig.line(sprig.EXTRA_STALK); stroke(leaf,extra(q),q[:,2])
+q=sprig.line([(212,642,17),(228,724,16),(*SPRIG,14)]); stroke(leaf,q[:,:2]+[OX,OY],q[:,2]*THICK)              # the stem, gently curved
+q=sprig.line([(150,600,17),(100,574,17),(62,556,17)]); stroke(stub,q[:,:2]+[OX,OY],q[:,2]*THICK)              # its cut end, on the rim behind the hand
+for group,to,size in ((sprig.VEINS,place,2*SIZE),(sprig.EXTRA_VEINS,extra,1.75*EXTRA_SIZE)):
+    for pts in group: q=sprig.line(pts); stroke(veins,to(q),np.maximum(q[:,2]*size*(1+THICK)/2,6))
+veins|=cv2.morphologyEx(TOP,cv2.MORPH_GRADIENT,np.ones((7,7),np.uint8))&END                                   # where one leaf lies on another
 CORIANDER,STUB=soft(leaf|stub)&~INSIDE,soft(stub)&~INSIDE; VEINS=soft(veins)&CORIANDER&~HAND
 LIGHT=cv2.morphologyEx((CORIANDER&~np.roll(CORIANDER,(5,6),(0,1))).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3)))>0      # rims on the side the light comes from
 assert not (cv2.dilate(leaf,np.ones((9,9)))>0)[MARKS].any()
