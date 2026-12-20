@@ -3,7 +3,7 @@
 Redraw draft 1 with dumpling_2's arms and dumpling_3's towel, then add the
 smile, the shorter plate, the oil shine, the steam and the coriander fan.
 Coordinates are in a 2x crop of draft 1: orig = p/2 + (1640,330).
-Output: dumpling-composite.png (flat white / ink / red, 2x draft size)."""
+Result: img, with the soup (RED) and the lines (INK) kept apart; trace.py gives them their final colour."""
 import numpy as np, cv2
 from scipy.interpolate import CubicSpline
 from palette import CHILI
@@ -62,7 +62,7 @@ fill([*curve(R_out)[:,:2],*curve(R_in)[:,:2],(1430,800),(1330,806),(1400,700),(1
 brush(R_out); brush(R_in)
 HAND=np.zeros(img.shape[:2],np.uint8)                # the fan tucks in behind this shape
 cv2.fillPoly(HAND,[np.round(np.vstack([curve(R_out)[:,:2],curve(R_in)[:,:2]])+[OX,OY]).astype(np.int32)],1)
-HAND=cv2.dilate(HAND,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(41,41)))>0
+HAND=cv2.dilate(HAND,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(27,27)))>0
 brush([(1230,818,13),(1285,816,17),(1340,810,18),(1400,807,18),(1460,808,16),(1512,818,13)])
 fill([(1412,536),(1444,536),(1453,640),(1428,642)],WHITE)
 brush([(1424,547,5),(1438,585,11),(1442,630,11),(1458,672,10),(1480,702,5)])   # pleat restored
@@ -115,29 +115,34 @@ for x,y,r in [(-415,1184,10),(-800,905,25),(-735,948,9),(-868,960,12),(-420,1010
         cv2.circle(img,c,r,WHITE,8); cv2.ellipse(img,c,(int(r*.42),int(r*.42)),0,195,285,WHITE,6)
 keep=(before!=RED).any(-1); img[keep]=before[keep]
 
-# ---- steam: slow wisps of uneven height and spacing, some breaking off near the top ----
+# marks floating in the soup (ripples, chili flakes): remembered before anything else is drawn over it
+MARKS=np.zeros(img.shape[:2],bool)
+n,lab,st,_=cv2.connectedComponentsWithStats((img==INK).all(-1).astype(np.uint8),connectivity=8)
+for i in range(1,n):
+    x,y,w,h,area=st[i]
+    if area>40000: continue
+    sl=np.s_[y-4:y+h+4,x-4:x+w+4]; m=lab[sl]==i; ring=(cv2.dilate(m.astype(np.uint8),np.ones((5,5)))>0)&~m
+    if (img[sl][ring]==RED).all(-1).mean()>.5: MARKS[sl]|=m
+
+# ---- steam: curves lifted from the user's steam sketch, (width, points) ----
 region=lambda old:cv2.dilate((img!=old).any(-1).astype(np.uint8),np.ones((9,9)))>0      # where a part was just drawn
 before=img.copy()
-RIM=(img==INK).all(-1).argmax(0)-OY                  # top edge of the drawing in every column
-def wisp(x,h,amp,w,lean=14,phase=.2,waves=1.05,cut=None,gap=58):
-    for t0,t1 in ([(0,1)] if cut is None else [(0,cut),(cut+.09,1)]):
-        t=np.linspace(t0,t1,11); k=(t-t0)/(t1-t0)
-        px=x+lean*t+amp*(.7+.55*t)*-np.sin(2*np.pi*waves*t+phase)
-        py=RIM[x+OX]-gap-h*t
-        ww=w if t1-t0>.4 else w*.72
-        brush([(*q,3+(ww-3)*np.sin(np.pi*j)**.75) for *q,j in zip(px,py,k)])
-wisp(-1765,175,20,10,10,.3,.9)
-wisp(-1585,330,33,14,22,.1,1.0)
-wisp(-1330,455,42,17,10,.45,1.1)
-wisp(-1150,250,24,11,20,.0,.95)
-wisp(-945,640,46,18,34,.25,1.3,.66)
-wisp(-700,420,40,16,6,.5,1.0)
-wisp(-530,650,48,19,30,.1,1.25,.67)
-wisp(-330,270,25,11,18,.4,.95)
-wisp(-130,500,42,17,26,.2,1.15)
-wisp(70,290,28,13,20,.0,.95)
-wisp(1668,330,32,14,24,.2,1.05)
-wisp(1795,205,22,11,14,.45,.95)
+WISPS=[
+    (12,[(-1218,482),(-1184,427),(-1188,370),(-1238,322),(-1296,298),(-1346,250),(-1344,192),(-1306,137),(-1264,80),(-1256,25)]),
+    (10,[(-1129,380),(-1127,358),(-1129,333),(-1138,308),(-1159,287),(-1185,273),(-1208,268)]),
+    (10,[(-585,325),(-592,307),(-595,290),(-594,270),(-587,250),(-575,232),(-556,216)]),
+    (11,[(-410,420),(-424,368),(-476,315),(-469,259),(-415,218),(-360,192),(-326,140)]),
+    (10,[(-310,-197),(-339,-170),(-360,-138),(-372,-107),(-372,-74),(-360,-44),(-337,-15)]),
+    (11,[(-304,-78),(-278,-28),(-222,13),(-184,68),(-185,120),(-221,172),(-275,207)]),
+    (13,[(329,314),(304,263),(251,208),(232,152),(242,95),(283,40),(337,-15),(372,-70),(387,-125),(384,-180),(353,-235),(293,-284),(249,-345),(244,-401),(267,-455),(320,-501)]),
+    (11,[(469,-45),(454,0),(410,47),(359,88),(324,140),(324,188),(347,232)]),
+    (10,[(542,-192),(560,-164),(572,-132),(577,-101),(569,-70),(549,-38),(520,-10)]),
+    (10,[(1388,-187),(1358,-155),(1348,-120),(1354,-83),(1382,-47),(1396,-13),(1392,20)]),
+    (13,[(1550,-334),(1575,-283),(1583,-230),(1571,-175),(1536,-123),(1492,-68),(1479,-14),(1486,40),(1518,95),(1573,147),(1607,202),(1607,255),(1581,307)]),
+    (12,[(1834,-113),(1833,-62),(1806,-8),(1750,11),(1698,10),(1649,51),(1642,108),(1667,160),(1687,212),(1678,265),(1630,319),(1601,370)]),
+]
+for w,pts in WISPS:
+    t=np.linspace(0,1,len(pts)); brush([(*q,4+(w-4)*np.sin(np.pi*k)**.6) for q,k in zip(pts,t)])
 STEAM=region(before)
 
 # ---- coriander fan in the right hand ----
@@ -159,25 +164,28 @@ def leaflet(base,deg,size):
     for v in ([(0,.14,10),(.01,.48,9),(0,.84,5)],[(.04,.26,8),(.24,.42,8),(.50,.57,5)],[(-.04,.26,8),(-.24,.42,8),(-.50,.57,5)]):
         brush([(*(put(x,y)-[OX,OY]),w) for x,y,w in v],WHITE)
 def along(p,deg,d): t=np.deg2rad(deg); return np.array(p)+d*np.array([np.sin(t),np.cos(t)])
-FAN,FORK=50,(1762,1090)                              # slant, and where the side leaflets branch off
-before=img.copy()
-tip=along(FORK,FAN,100); L=along(FORK,FAN-74,44); Rt=along(FORK,FAN+74,44)
-leaflet(L,FAN-74,178); leaflet(Rt,FAN+74,168); leaflet(tip,FAN,212)
-img[HAND]=before[HAND]                               # leaves pass behind the hand
-brush([(1700,1000,17),(1724,1050,16),(*FORK,14),(*along(tip,FAN,8),11)])
-brush([(*FORK,11),(*along(L,FAN-74,8),10)]); brush([(*FORK,11),(*along(Rt,FAN+74,8),10)])
-CORIANDER=region(before)
+FAN,FORK,SPREAD=-89,(1494,1088),66                   # -90 = 9 o'clock; where the side leaflets branch off
+before=img; img=np.full_like(img,255)                # draw the sprig on its own sheet first
+tip=along(FORK,FAN,104); L=along(FORK,FAN-SPREAD,46); Rt=along(FORK,FAN+SPREAD,46)
+leaflet(L,FAN-SPREAD,178); leaflet(Rt,FAN+SPREAD,182); leaflet(tip,FAN,222)
+brush([(1694,1000,17),(1658,1056,17),(1598,1086,16),(*FORK,15),(*along(tip,FAN,8),12)])      # stem, from between the fingers
+brush([(*FORK,12),(*along(L,FAN-SPREAD,8),11)]); brush([(*FORK,12),(*along(Rt,FAN+SPREAD,8),11)])
+sprig=(img==INK).all(-1); img=before.copy()
+n,lab,st,_=cv2.connectedComponentsWithStats(sprig.astype(np.uint8),connectivity=8); sprig&=st[lab,4]>500      # no stray crumbs
+E=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n))
+paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(95)),E(31))>0      # clean border around it, gaps between leaves included
+img[paper]=WHITE; fill([(1490,950),(1590,950),(1625,985),(1625,1062),(1490,1080)],WHITE); img[sprig]=INK
+img[HAND]=before[HAND]                               # everything passes behind the hand
+brush([(1694,1002,17),(1683,1028,17),(1658,1056,17)])
+CORIANDER=region(before)|(cv2.dilate(sprig.astype(np.uint8),E(9))>0)&~HAND      # also where a leaf covers an old plate line
 
 # ---- swish marks: short arcs around the wrist, so the fan looks like it is moving ----
-before=img.copy()
 def swish(r,a0,a1,w):
-    a=np.linspace(a0,a1,7); brush([(*along((1722,1005),d,r),3+(w-3)*np.sin(np.pi*i/6)**.8) for i,d in enumerate(a)])
-swish(300,113,135,12); swish(352,111,128,11)
-swish(292,-56,-32,12); swish(344,-52,-34,11)
+    a=np.linspace(a0,a1,7); brush([(*along((1690,1010),d,r),3+(w-3)*np.sin(np.pi*i/6)**.8) for i,d in enumerate(a)])
+before=img.copy(); swish(560,-66,-55,12); swish(618,-64.5,-56,11)
 SWISH=region(before)
 
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]
 soft=np.stack([cv2.GaussianBlur((img==c).all(-1).astype(np.float32),(0,0),2.5) for c in cols])
 img=np.array(cols,np.uint8)[soft.argmax(0)]
-cv2.imwrite('dumpling-composite.png',img)

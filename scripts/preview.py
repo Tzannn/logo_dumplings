@@ -3,7 +3,7 @@ import re
 from palette import CHILI
 svg=open('dist/logo-chili.svg',encoding='utf8').read()
 box=re.search(r'viewBox="([^"]+)"',svg)[1]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
-tag=re.search(r'<[^>]*id="chili-oil"[^>]*>',body)[0]; RED=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()   # whatever red the file has now
+tag=re.search(r'<[^>]*id="logo"[^>]*>',body)[0]; RED=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()   # whatever red the file has now
 body=body.replace(tag,re.sub(r'fill="[^"]+"','fill="var(--chili)"',tag))
 REDS=[('Fresh chili oil',CHILI),('Bright street-stall','#E4391A'),('Dark, long-simmered','#A3200F'),('Your first red','#B8291E')]
 swatch=''.join(f'<button type="button" data-red="{h}"><i style="background:{h}"></i>{n} <code>{h}</code></button>' for n,h in REDS)
