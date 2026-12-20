@@ -1,12 +1,13 @@
 """Needs: pip install numpy opencv-python-headless scipy
 
 Redraw draft 1 with new arms and dumpling_3's towel, then add the smile, the shorter
-plate, the oil shine, the steam and the coriander held in the soup. Left and right are the dumpling's own.
+plate, the oil shine, the steam, the coriander held in the soup and the title. Left and right are the dumpling's own.
 Coordinates are in a 2x crop of draft 1: orig = p/2 + (1640,330).
-Result: img, with the soup (RED) and the lines (INK) kept apart; trace.py gives them their final colour."""
+Result: img, with the soup (RED) and the lines (INK) kept apart, and CORIANDER; trace.py gives them their final colour."""
 import numpy as np, cv2
 from scipy.interpolate import CubicSpline
 from palette import CHILI
+from lettering import title
 INK=(0,0,0); WHITE=(255,255,255); RED=tuple(int(CHILI[i:i+2],16) for i in (5,3,1))   # BGR
 src=cv2.imread('dumpling_1.jpeg')
 big=cv2.resize(src,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)
@@ -51,7 +52,7 @@ brush(hold_out); brush(hold_in)
 brush([(300,570,13),(335,563,15),(370,564,16),(425,578,18),(472,608,19),(508,645,19),(545,674,18),(590,690,17)])
 HAND=np.zeros(img.shape[:2],np.uint8)                # the stem tucks in behind this shape
 cv2.fillPoly(HAND,[np.round(np.vstack([curve(hold_out)[:,:2],curve(hold_in)[:,:2]])+[OX,OY]).astype(np.int32)],1)
-HAND=cv2.dilate(HAND,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(19,19)))>0
+INSIDE=HAND>0; HAND=cv2.dilate(HAND,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(19,19)))>0
 
 # ---- the dumpling's left arm (right side of the picture): from dumpling_2, bent at the elbow, forearm resting on the plate's rim ----
 fill([(1545,590),(1520,640),(1535,710),(1560,770),(1420,748),(1318,765),(1318,800),(1335,822),(1400,838),(1470,868),(1560,925),(1600,985),(1600,1060),(1640,1135),(1690,1158),(1735,1135),(1765,1060),(1798,905),(1770,868),(1745,822),(1690,756),(1600,668),(1572,615)],WHITE)
@@ -187,9 +188,16 @@ paper=cv2.dilate(cv2.morphologyEx(sprig.astype(np.uint8),cv2.MORPH_CLOSE,E(31)),
 paper=cv2.GaussianBlur(cv2.morphologyEx(paper,cv2.MORPH_CLOSE,E(15)).astype(np.float32),(0,0),4)>.5
 n,lab,st,_=cv2.connectedComponentsWithStats((~paper).astype(np.uint8),connectivity=4); paper|=st[lab,4]<900   # no soup specks between the leaves
 assert not (paper&MARKS).any()
-img[paper]=WHITE; img[sprig|end]=INK
-img[HAND]=before[HAND]                               # the hand closes around the stem
-CORIANDER=(cv2.dilate((sprig|end).astype(np.uint8),E(9))>0)&~HAND
+img[paper]=WHITE; img[HAND]=before[HAND]
+# The coriander is kept out of img, as a layer of its own with its own colour. It runs on under the
+# outline of the hand, which is drawn over it, so the two colours meet without a gap.
+CORIANDER=(cv2.GaussianBlur((sprig|end).astype(np.float32),(0,0),2.5)>.5)&~INSIDE
+
+# ---- title, hanging below the plate and running in its direction ----
+x=np.arange(OX-1430,OX+1230,20); edge=np.poly1d(np.polyfit((x-OX)/1000,[np.where((img[:,i]!=255).any(-1))[0].max() for i in x],3))
+m=np.zeros(img.shape[:2],np.uint8)
+for p in title(lambda x:edge((x-OX)/1000),x=OX-1339,gap=106,size=1.03): cv2.fillPoly(m,[np.round(p*16).astype(np.int32)],255,cv2.LINE_AA,4)
+before=img.copy(); img[cv2.GaussianBlur(m,(0,0),4)>127]=INK; TITLE=region(before)
 
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]

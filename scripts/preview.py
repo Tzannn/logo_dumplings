@@ -1,12 +1,20 @@
-"""Rebuild preview.html from dist/. The chili logo is embedded so its red can be changed live on the page."""
+"""Rebuild preview.html from dist/. The chili logo is embedded so its red and green can be changed live on the page."""
 import re
-from palette import CHILI
+from palette import CHILI, HERB
 svg=open('dist/logo-chili.svg',encoding='utf8').read()
 box=re.search(r'viewBox="([^"]+)"',svg)[1]; mm=re.search(r'width="[^"]+" height="[^"]+"',svg)[0]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
-tag=re.search(r'<[^>]*id="logo"[^>]*>',body)[0]; RED=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()   # whatever red the file has now
-body=body.replace(tag,re.sub(r'fill="[^"]+"','fill="var(--chili)"',tag))
+def live(part,name):
+    """Give this part its colour through --name, and return the colour the file has now."""
+    global body
+    tag=re.search(rf'<[^>]*id="{part}"[^>]*>',body)[0]; now=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()
+    body=body.replace(tag,re.sub(r'fill="[^"]+"',f'fill="var(--{name})"',tag)); return now
+RED,GREEN=live('logo','chili'),live('coriander','herb')
 REDS=[('Fresh chili oil',CHILI),('Bright street-stall','#E4391A'),('Dark, long-simmered','#A3200F'),('Your first red','#B8291E')]
-swatch=''.join(f'<button type="button" data-red="{h}"><i style="background:{h}"></i>{n} <code>{h}</code></button>' for n,h in REDS)
+swatch=''.join(f'<button type="button" data-chili="{h}"><i style="background:{h}"></i>{n} <code>{h}</code></button>' for n,h in REDS)
+GREENS=[('Fresh coriander',HERB,'Recommended. A warm leaf green, clear on all three backgrounds.'),('Deep herb','#2F6B2A','Darker and calmer. Best on white and kraft paper.'),
+        ('Spring onion','#7CB32A','The brightest. Best on dark backgrounds.'),('Jade','#178A5E','Cooler and more modern.'),('Green Sichuan pepper','#6C7A1F','A muted olive, like 藤椒.')]
+choice=''.join(f'''
+      <button type="button" class="choice" data-herb="{h}"><svg class="close" viewBox="{box}" style="--herb:{h}" aria-hidden="true"><use href="#chili"/></svg><b>{n}</b><code>{h}</code><span>{t}</span></button>''' for n,h,t in GREENS)
 def cell(n,s):
     if n=='chili': return f'<td><svg class="logo" viewBox="{box}" role="img" aria-label="chili logo, {s}px"><use href="#chili"/></svg></td>'
     return f'<td><img class="logo" src="dist/logo-{n}.svg" alt="{n} logo, {s}px"></td>'
@@ -30,7 +38,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dumpling logo preview</title>
 <style>
-  :root {{ --chili: {RED}; }}
+  :root {{ --chili: {RED}; --herb: {GREEN}; }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; padding: 32px 24px 64px; background: #ECEBE8; color: #222; font: 14px/1.5 system-ui, sans-serif; }}
   main {{ max-width: 960px; margin: 0 auto; }}
@@ -38,7 +46,14 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   h2 {{ margin: 0 0 12px; font-size: 14px; font-weight: 600; }}
   .panel {{ margin: 0 0 24px; padding: 16px 24px 20px; border-radius: 12px; background: #F8F7F4; }}
   .row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }}
-  .panel p {{ margin: 0; color: #555; }}
+  .row:last-child {{ margin-bottom: 0; }}
+  .keep {{ margin: 0 0 24px; }}
+  .keep p {{ flex: 1 1 260px; margin: 0; color: #555; }}
+  .choices {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: 12px; }}
+  .choice {{ display: flex; flex-direction: column; align-items: flex-start; padding: 8px 8px 12px; text-align: left; }}
+  .choice b {{ margin-top: 8px; font-weight: 600; }}
+  .choice span {{ margin-top: 4px; font-size: 12px; line-height: 1.4; color: #555; }}
+  .close {{ display: block; width: 100%; aspect-ratio: 5 / 4; border-radius: 4px; }}
   button, input[type=text] {{ font: inherit; color: inherit; background: #FFF; border: 1px solid #C9C6BF; border-radius: 8px; padding: 6px 12px; min-height: 36px; }}
   button {{ cursor: pointer; }}
   button:hover {{ border-color: #777; }}
@@ -69,15 +84,26 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
 <main>
   <h1>Dumpling logo</h1>
   <section class="panel">
+    <h2>Coriander green</h2>
+    <div class="row">
+      <input type="color" id="herb-pick" value="{GREEN.lower()}" autocomplete="off" aria-label="Pick a green">
+      <input type="text" id="herb-hex" value="{GREEN}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Green colour code">
+    </div>
+    <div class="choices">{choice}
+    </div>
+  </section>
+  <section class="panel">
     <h2>Chili oil red</h2>
     <div class="row">
-      <input type="color" id="pick" value="{RED.lower()}" autocomplete="off" aria-label="Pick a red">
-      <input type="text" id="hex" value="{RED}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Red colour code">
-      <button type="button" id="save">Download logo-chili.svg</button>
+      <input type="color" id="chili-pick" value="{RED.lower()}" autocomplete="off" aria-label="Pick a red">
+      <input type="text" id="chili-hex" value="{RED}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Red colour code">
     </div>
     <div class="row">{swatch}</div>
-    <p>To keep a new red, download it and replace <code>dist/logo-chili.svg</code> with the new file.</p>
   </section>
+  <div class="row keep">
+    <button type="button" id="save">Download logo-chili.svg</button>
+    <p>To keep new colours, download the file and replace <code>dist/logo-chili.svg</code> with it. The black and white logos stay one colour.</p>
+  </div>
   <fieldset>
     <legend>Measure sizes by</legend>
     <label><input type="radio" name="m" id="by-width" autocomplete="off" checked> width</label>
@@ -85,26 +111,37 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   </fieldset>{cards}
 </main>
 <script>
-  const $ = id => document.getElementById(id), swatches = document.querySelectorAll('[data-red]');
-  let red = '{RED}';
-  function setRed(value) {{
-    const v = value.trim().replace(/^#?/, '#').toUpperCase(), ok = /^#[0-9A-F]{{6}}$/.test(v);
-    $('hex').setAttribute('aria-invalid', !ok);
-    if (!ok) return;
-    red = v;
-    document.documentElement.style.setProperty('--chili', v);
-    $('pick').value = v.toLowerCase();
-    if (document.activeElement !== $('hex')) $('hex').value = v;
-    swatches.forEach(b => b.setAttribute('aria-pressed', b.dataset.red.toUpperCase() === v));
+  const $ = id => document.getElementById(id), colour = {{}};
+  function control(name) {{
+    const pick = $(name + '-pick'), hex = $(name + '-hex'), options = document.querySelectorAll(`[data-${{name}}]`);
+    function set(value) {{
+      const v = value.trim().replace(/^#?/, '#').toUpperCase(), ok = /^#[0-9A-F]{{6}}$/.test(v);
+      hex.setAttribute('aria-invalid', !ok);
+      if (!ok) return;
+      colour[name] = v;
+      document.documentElement.style.setProperty('--' + name, v);
+      pick.value = v.toLowerCase();
+      if (document.activeElement !== hex) hex.value = v;
+      options.forEach(b => b.setAttribute('aria-pressed', b.dataset[name].toUpperCase() === v));
+    }}
+    pick.addEventListener('input', e => set(e.target.value));
+    hex.addEventListener('input', e => set(e.target.value));
+    hex.addEventListener('blur', () => {{ hex.value = colour[name]; set(colour[name]); }});
+    options.forEach(b => b.addEventListener('click', () => set(b.dataset[name])));
+    set(pick.value);
   }}
   function logoFile() {{
     const s = $('chili');
-    return `<svg xmlns="http://www.w3.org/2000/svg" {mm} viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', red)}}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" {mm} viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', colour.chili).replace('var(--herb)', colour.herb)}}</svg>`;
   }}
-  $('pick').addEventListener('input', e => setRed(e.target.value));
-  $('hex').addEventListener('input', e => setRed(e.target.value));
-  $('hex').addEventListener('blur', () => {{ $('hex').value = red; setRed(red); }});
-  swatches.forEach(b => b.addEventListener('click', () => setRed(b.dataset.red)));
+  // zoom the five samples in on the coriander
+  const samples = document.querySelectorAll('.close'), part = samples[0].appendChild($('coriander').cloneNode(true)), at = part.getBBox(), side = Math.max(at.width, at.height) * 1.3;
+  part.remove();
+  samples.forEach(s => {{
+    s.setAttribute('viewBox', [at.x + at.width / 2 - side * .625, at.y + at.height / 2 - side / 2, side * 1.25, side].join(' '));
+    const [, , w, h] = $('chili').getAttribute('viewBox').split(' ');
+    s.firstElementChild.setAttribute('width', w); s.firstElementChild.setAttribute('height', h);
+  }});
   $('save').addEventListener('click', () => {{
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([logoFile()], {{ type: 'image/svg+xml' }}));
@@ -112,7 +149,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }});
-  setRed(red);
+  control('chili'); control('herb');
 </script>
 </body>
 </html>
