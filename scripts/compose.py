@@ -158,10 +158,10 @@ STEAM=region(before)
 # ---- coriander (drawn in coriander.py), held in the dumpling's right hand and hanging into the soup ----
 # It is kept out of img, as layers of its own with their own colours. It runs on under the outline of the hand, which is drawn
 # over it, so the colours meet without a gap. The one-colour logos show the leaves as bare paper with the veins drawn in.
-STEM=[(212,642,17),(230,724,16),(256,790,15),(272,884,14)]      # from the hand down to the end leaf: (x, y, width)
+STEM=[(212,642,17),(230,724,16),(256,790,15),(272,880,14)]      # from the hand down to the end leaf: (x, y, width)
 # Leaves along the stem, spread out like a real sprig: where each one starts, its angle in degrees, its size
 SIDES={'EXTRA':((244,760),-36,.285),'SIDE':((252,770),-92,.232),'TOP':((264,820),-56,.232)}
-END,END_ANGLE,END_SIZE=(272,884),88,145             # the fan-shaped end leaf: where its base is, which way it points (90 = straight down), its length
+END,END_ANGLE,END_SIZE,END_WIDTH=(272,880),88,165,.88      # the end leaf: where its base is, which way it points (90 = straight down), its length, and its width as a share of the drawing
 THICK=1.3                                            # stem and stalks: this many times as thick as in the pictures; the veins get half of that extra,
 GROW=2                                               # and every leaf grows by this many units all around
 def place(p,start,at,turn,size):
@@ -173,7 +173,7 @@ def shape(m,xy,v=1): cv2.fillPoly(m,[np.round(xy*16).astype(np.int32)],v,cv2.LIN
 def stroke(m,xy,w):
     for (x,y),k in zip(xy,w): cv2.circle(m,(int(x*16),int(y*16)),int(k*8),1,-1,cv2.LINE_8,4)
 def leaf_shape(xy): m=sheet(); shape(m,xy); return cv2.dilate(m,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*GROW+1,2*GROW+1)))
-L={n:leaf_shape(side(n)(sprig.outline(getattr(sprig,n)))) for n in SIDES}; L['END']=leaf_shape(end(sprig.fan_leaf())); shape(L['SIDE'],side('SIDE')(sprig.outline(sprig.SLIT)),0)
+L={n:leaf_shape(side(n)(sprig.outline(getattr(sprig,n)))) for n in SIDES}; L['END']=leaf_shape(end(sprig.outline([(x*END_WIDTH,y,*r) for x,y,*r in sprig.END],n=10))); shape(L['SIDE'],side('SIDE')(sprig.outline(sprig.SLIT)),0)
 leaf=L['END']|L['EXTRA']|L['SIDE']|L['TOP']; stub=sheet(); veins=sheet()
 q=sprig.line(sprig.TOP_STALK); stroke(leaf,side('TOP')(q),q[:,2]*.232*THICK)                                   # the stalks
 q=sprig.line(sprig.SIDE_STALK); stroke(leaf,side('SIDE')(q),q[:,2]*.232*THICK)
@@ -182,7 +182,7 @@ q=sprig.line(STEM); stroke(leaf,q[:,:2]+[OX,OY],q[:,2]*THICK)                   
 q=sprig.line([(150,600,17),(100,574,17),(62,556,17)]); stroke(stub,q[:,:2]+[OX,OY],q[:,2]*THICK)              # its cut end, on the rim behind the hand
 for n,group,size in (('TOP',sprig.TOP_VEINS,2*.232),('SIDE',sprig.SIDE_VEINS,2*.232),('EXTRA',sprig.EXTRA_VEINS,1.75*.285)):
     for pts in group: q=sprig.line(pts); stroke(veins,side(n)(q),np.maximum(q[:,2]*size*(1+THICK)/2,6))
-for pts in sprig.fan_veins(): q=sprig.line(pts); stroke(veins,end(q),np.maximum(q[:,2]*9*(1+THICK)/2.3,6))
+for pts in sprig.END_VEINS: q=sprig.line([(x*END_WIDTH,y,w) for x,y,w in pts]); stroke(veins,end(q),np.maximum(q[:,2]*END_SIZE*.075,6))
 for over,under in (('TOP','END'),('EXTRA','TOP'),('SIDE','END')): veins|=cv2.morphologyEx(L[over],cv2.MORPH_GRADIENT,np.ones((7,7),np.uint8))&L[under]      # where one leaf lies on another
 CORIANDER,STUB=soft(leaf|stub)&~INSIDE,soft(stub)&~INSIDE; VEINS=soft(veins)&CORIANDER&~HAND
 LIGHT=cv2.morphologyEx((CORIANDER&~np.roll(CORIANDER,(5,6),(0,1))).astype(np.uint8),cv2.MORPH_OPEN,np.ones((3,3)))>0      # rims on the side the light comes from
