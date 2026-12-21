@@ -8,7 +8,7 @@ def mix(a, b, share):
     return '#' + ''.join(f'{int(int(a[i:i+2], 16)*(1-share) + int(b[i:i+2], 16)*share + .5):02X}' for i in (1, 3, 5))
 VEIN, RIM = ('#000000', .25), ('#FFF8C8', .55)      # its veins and light rims: what is mixed into the green, and how much
 BLUSH = None          # the cheeks in logo-chili.svg: None = the same red, or a colour of their own, such as '#E8476A'
-BLUSH_OPACITY = .28   # how strong the cheeks are in the centre, from 0 (gone) to 1 (solid)
+BLUSH_OPACITY = .14   # how strong the cheeks are in the centre, from 0 (gone) to 1 (solid)
 # How the cheeks fade: (distance from the centre, share of that strength). They are gone at 94% of the way, before the edge, so no outline shows.
 BLUSH_FADE = [(i/16, round(max(0, 1-(i/16/.94)**2)**2.5, 3)) for i in range(17)]
 

@@ -1,5 +1,5 @@
 """The coriander sprig, redrawn as smooth curves from the user's pictures: side leaves from coriander_2.jpeg and coriander_1.jpeg,
-and an end leaf drawn by hand in the same style, after the leaves in coriander_3.jpg and coriander_4.jpg.
+and an end leaf shaped like the fan-shaped leaves of coriander_3.jpg and coriander_4.jpg (made by fan_leaf below).
 
 Units: 12 per pixel of coriander_2 (11 per pixel of coriander_1 for the fourth leaf), y points down. Leaves are closed outlines,
 'c' marks a sharp notch between two teeth; veins are centre lines of (x, y, width). Place, size, angle and thickness are set in compose.py."""
@@ -26,12 +26,30 @@ EXTRA=[(985,425),(946,396),(922,356),(921,318),(933,284),(937,248),(914,210),(90
 EXTRA_STALK=[(1010,470,17),(925,436,19)]             # widths here are already in logo units
 EXTRA_VEINS=[[(950,448,12),(840,352,17),(730,246,15),(640,130,6)],[(870,384,7),(846,262,12),(806,140,5)],[(800,316,6),(700,290,10),(575,322,5)],[(716,232,5),(630,200,9),(530,204,5)]]
 
-# the end leaf: base at (0,0), hanging down, the tip of its middle lobe at y=1; compose.py sets its size and width
-END=[(0,0),(.09,.10),(.18,.22),(.27,.28),(.35,.33),(.38,.38),(.33,.42,'c'),(.40,.46),(.47,.52),(.51,.58),(.48,.62,'c'),(.53,.67),(.52,.73),(.46,.78),(.41,.77,'c'),(.38,.83),(.31,.84),(.25,.77),(.17,.63,'c'),
-     (.20,.71),(.23,.79),(.21,.85,'c'),(.23,.91),(.18,.97),(.11,.96,'c'),(.06,1.01),(-.01,1.03),(-.07,.99),(-.11,.95,'c'),(-.17,.97),(-.22,.91),(-.20,.85,'c'),(-.22,.78),(-.20,.70),(-.16,.61,'c'),
-     (-.24,.74),(-.31,.81),(-.38,.82),(-.41,.77,'c'),(-.47,.77),(-.52,.71),(-.51,.65),(-.47,.62,'c'),(-.51,.56),(-.47,.49),(-.40,.45),(-.33,.42,'c'),(-.37,.36),(-.32,.30),(-.21,.24),(-.10,.11)]
-END_VEINS=[[(0,.03,1),(0,.42,1.15),(.01,.82,.75),(0,.95,.3)],[(.02,.30,.8),(.20,.52,.85),(.40,.70,.35)],[(-.02,.30,.8),(-.20,.52,.85),(-.40,.71,.35)],
-       [(.12,.42,.5),(.27,.40,.3)],[(-.12,.42,.5),(-.27,.40,.3)],[(.25,.58,.45),(.40,.57,.25)],[(-.25,.58,.45),(-.40,.58,.25)]]
+def fan_leaf(spread=145,lobes=3,length=1.0,side=.86,notch=.56,teeth=4,tooth=.09,seed=7,n=900):
+    """A coriander leaflet as a closed outline: a wedge at the base (0,0) and a fan of toothed lobes, pointing down (+y).
+    spread: degrees covered by the fan; notch: how deep the cuts between lobes go (share of the length); tooth: depth of the small teeth."""
+    rng=np.random.default_rng(seed); S=np.radians(spread); edges=np.linspace(-S/2,S/2,lobes+1); edges[1:-1]+=rng.normal(0,np.radians(2.5),lobes-1)
+    t=np.linspace(-S/2,S/2,n); r=np.ones(n)
+    for k in range(lobes):                              # each lobe: rounded, the middle one longest
+        a,b=edges[k],edges[k+1]; inside=(t>=a)&(t<=b); u=(t[inside]-a)/(b-a); mid=abs(k-(lobes-1)/2)/((lobes-1)/2)
+        r[inside]=length*(1-(1-side)*mid)*rng.uniform(.95,1.04)*(.82+.18*np.sin(np.pi*u)**.6)
+        cuts=np.linspace(a,b,teeth+1)[1:-1]+rng.normal(0,np.radians(.9),teeth-1)      # small teeth along the lobe
+        for c in cuts: r-=tooth*rng.uniform(.75,1.2)*np.exp(-((t-c)/np.radians(1.9))**2)
+    for c in edges[1:-1]: r-=notch*np.exp(-((t-c)/np.radians(3.2))**2)                 # deep, narrow cuts between lobes
+    edge=np.clip((np.abs(t)-(S/2-np.radians(14)))/np.radians(14),0,1); r*=1-.38*edge*edge*(3-2*edge)              # rounded shoulders where the fan meets its wedge
+    outer=np.c_[np.sin(t)*r,np.cos(t)*r]                                                   # angle 0 = straight down
+    ends=[outer[0],outer[-1]]; side_l=np.linspace([0,0],ends[0],40)*[1,1]; side_r=np.linspace(ends[1],[0,0],40)
+    bow=lambda p,s:p+np.c_[np.sin(np.linspace(0,np.pi,len(p)))*s,np.zeros(len(p))]                 # slightly curved wedge sides
+    return np.vstack([bow(side_l,-.04),outer,bow(side_r,.04)])
+def fan_veins(spread=145,lobes=3,seed=7):
+    """Centre lines (x, y, width share) from the base to each lobe, with a pair of side veins on each."""
+    rng=np.random.default_rng(seed); S=np.radians(spread); edges=np.linspace(-S/2,S/2,lobes+1); edges[1:-1]+=rng.normal(0,np.radians(2.5),lobes-1); out=[]
+    for k in range(lobes):
+        c=(edges[k]+edges[k+1])/2; d=np.array([np.sin(c),np.cos(c)]); out.append([(*(d*.06),.8),(*(d*.45),1),(*(d*.82),.42)])
+        for f,s in ((.5,-1),(.62,1)):                    # side veins start well away from the base, so the veins do not crowd there
+            p=d*f; q=np.array([np.sin(c+s*.42),np.cos(c+s*.42)])*.24; out.append([(*p,.45),(*(p+q*.55),.42),(*(p+q),.22)])
+    return out
 
 def outline(pts,n=14):
     """Closed curve through the points: round everywhere, but sharp at the notches."""

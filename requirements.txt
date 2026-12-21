@@ -1,0 +1,6 @@
+# The Python packages scripts/trace.py needs, at the versions that made the current logo.
+# Install them once, as HOW_TO_CHANGE_THE_LOGO.md shows.
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+scipy==1.18.1
+vtracer==1.0.0

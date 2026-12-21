@@ -1,6 +1,7 @@
 """Build everything:  python scripts/trace.py
 
-Needs: pip install vtracer numpy opencv-python-headless scipy   and Node.js (svgo runs through npx)
+Needs: the Python packages in requirements.txt, and Node.js (svgo runs through npx).
+HOW_TO_CHANGE_THE_LOGO.md shows how to install them and run this file.
 
 compose.py draws the logo; it is saved as dumpling-composite.png, and vtracer turns it into
 dumpling-raw.svg and, part by part, into dist/logo-*.svg. The three logos are the same drawing in
@@ -72,6 +73,6 @@ for name,colour in (('black',INK),('white',CREAM),('chili',CHILI)):
     open(f'dist/logo-{name}.svg','w',encoding='utf8').write(f'<svg xmlns="http://www.w3.org/2000/svg" {SIZE} viewBox="0 0 {W} {H}">{fade if chili else ""}<g id="logo" fill="{colour}">{body}</g></svg>')
 print('viewBox',W,H,'ratio',round(W/H,2))
 
-svgo=[shutil.which('svgo')] if shutil.which('svgo') else [shutil.which('npx'),'--yes','svgo']
+svgo=[shutil.which('svgo')] if shutil.which('svgo') else [shutil.which('npx'),'--yes','svgo@4.1.0']     # the svgo version that made the current files
 subprocess.run([*svgo,'--quiet','--config','scripts/svgo.config.mjs','-f','dist'],check=True)
 import preview, pack; pack.build()

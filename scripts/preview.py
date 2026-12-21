@@ -132,7 +132,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   </section>
   <div class="row keep">
     <button type="button" id="save">Download logo-chili.svg</button>
-    <p>To keep your choices, download the file and replace <code>dist/logo-chili.svg</code> with it, then rebuild the logo pack so it matches. The black and white logos stay one colour.</p>
+    <p>To keep a choice, write it into <code>scripts/palette.py</code> and rebuild, as <code>HOW_TO_CHANGE_THE_LOGO.md</code> shows. The download is just this one logo with your choices, to try elsewhere. The black and white logos stay one colour.</p>
   </div>
   <fieldset>
     <legend>Measure sizes by</legend>
