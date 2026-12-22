@@ -204,6 +204,9 @@ for c in CHEEKS:
     for x,l in ((-25,14),(0,18),(25,14)): brush([(*(np.array([x-.42*y,y])@tilt+c),w) for y,w in ((l,7),(0,9.5),(-l,7))])
 BLUSH_LINES=(img==INK).all(-1); img=before
 
+# ---- the dumpling's own colour (chili logo): trace.py fills each white piece inside its outline that holds one of these points ----
+DOUGH_AT=[(700,560),(1404,270),(342,584)]            # body and both arms; two small pockets where outlines meet, at the towel's tip and where the arm enters the soup
+
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]
 soft=np.stack([cv2.GaussianBlur((img==c).all(-1).astype(np.float32),(0,0),2.5) for c in cols])

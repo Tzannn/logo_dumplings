@@ -5,16 +5,16 @@ HOW_TO_CHANGE_THE_LOGO.md shows how to install them and run this file.
 
 compose.py draws the logo; it is saved as dumpling-composite.png, and vtracer turns it into
 dumpling-raw.svg and, part by part, into dist/logo-*.svg. The three logos are the same drawing in
-one colour each: black, cream and chili red. The chili one has a green coriander with darker
-veins and light rims, and a soft blush that
-fades out (left out of the composite and the raw trace, as a fade cannot be traced); the one-colour
-logos have three small lines on each cheek instead. Each part
+one colour each: black, cream and chili red. The chili one has a light yellow dumpling, a green coriander
+with darker veins and light rims, and a soft blush that fades out (left out of the composite and the raw
+trace, as a fade cannot be traced); the one-colour logos have three small lines on each cheek instead. Each part
 keeps its name (steam, coriander, face, chili-oil, title ...), so it can be selected by name in Inkscape, Illustrator or Figma. preview.html is
 rebuilt at the end, and so is Vernon_Logo_Pack, the folder with PNG, JPG, PDF and SVG files for the client.
 """
 import re, shutil, subprocess, numpy as np, cv2, vtracer
+from scipy.ndimage import binary_fill_holes
 import compose as C
-from palette import INK, CREAM, CHILI, HERB, VEIN, RIM, BLUSH, BLUSH_OPACITY, BLUSH_FADE, mix
+from palette import INK, CREAM, CHILI, HERB, DOUGH, VEIN, RIM, BLUSH, BLUSH_OPACITY, BLUSH_FADE, mix
 
 PRINT_WIDTH=120      # mm: the size the files open and print at by default; scales freely without losing quality
 
@@ -45,10 +45,19 @@ logo=np.any(list(part.values()),axis=0)
 
 # whole drawing in one go, as a picture and as one raw trace
 greens=[(C.CORIANDER,HERB),(C.LIGHT,mix(HERB,*RIM)),(C.VEINS,mix(HERB,*VEIN))]                          # leaves, then their light rims, then their veins
+
+# the dumpling's own colour: the white inside its outline, found from a point inside each piece. It reaches 3 units under the lines
+# and the soup, so no hairline gap shows, but never into the other white parts: the towel, the plate, the shine on the soup
+paper=~logo&~np.any([m for m,_ in greens],axis=0)
+lab=cv2.connectedComponents(paper.astype(np.uint8),connectivity=4)[1]; pieces=[lab[y+C.OY,x+C.OX] for x,y in C.DOUGH_AT]
+assert all(pieces) and len(set(pieces))==len(pieces) and lab[0,0] not in pieces, 'a point in DOUGH_AT is not inside the dumpling'
+dough=np.isin(lab,pieces); dough=binary_fill_holes(dough|(grow(dough,7)&~grow(paper&~dough,9)))
+
 picture=np.where(logo[...,None],C.RED,C.WHITE).astype(np.uint8)
+picture[dough&~logo]=[int(DOUGH[i:i+2],16) for i in (5,3,1)]
 for m,h in greens: picture[m&~part['outline']]=[int(h[i:i+2],16) for i in (5,3,1)]
 cv2.imwrite('dumpling-composite.png',picture)
-vtracer.Config(clustering='color-cluster',color_precision=8,palette=[CHILI,*(h for _,h in greens),'#FFFFFF'],**OPT).convert_file('dumpling-composite.png','dumpling-raw.svg')
+vtracer.Config(clustering='color-cluster',color_precision=8,palette=list(dict.fromkeys([CHILI,DOUGH,*(h for _,h in greens),'#FFFFFF'])),**OPT).convert_file('dumpling-composite.png','dumpling-raw.svg')
 
 # ---- trace each part and write the files ----
 P=200                 # empty margin around the drawing, about 5% of its width
@@ -65,10 +74,11 @@ cheek_lines=trace(C.BLUSH_LINES)
 (leaves,_),(rims,light),(veins,dark)=[(trace(m),h) for m,h in greens]
 sprig=f'<g id="coriander" fill="{HERB}">{leaves}<g id="leaf-light" fill="{light}">{rims}</g><g id="leaf-veins" fill="{dark}">{veins}</g></g>'
 sprig_lines=f'<g id="coriander">{trace(C.STUB)}{veins}</g>'
+skin=f'<g id="dumpling" fill="{DOUGH}">{trace(dough)}</g>'                                                  # under everything, the blush included
 SIZE=f'width="{PRINT_WIDTH}mm" height="{round(PRINT_WIDTH*H/W,1)}mm"'
 for name,colour in (('black',INK),('white',CREAM),('chili',CHILI)):
     chili=name=='chili'
-    body=f'<g id="blush" fill="url(#blush-fade)">{spots}</g>' if chili else f'<g id="blush">{cheek_lines}</g>'
+    body=f'{skin}<g id="blush" fill="url(#blush-fade)">{spots}</g>' if chili else f'<g id="blush">{cheek_lines}</g>'
     for a,d in paths.items(): body+=f'<g id="{a}">{d}</g>'+(a=='chili-oil')*(sprig if chili else sprig_lines)      # the sprig lies on the soup, under the hand
     open(f'dist/logo-{name}.svg','w',encoding='utf8').write(f'<svg xmlns="http://www.w3.org/2000/svg" {SIZE} viewBox="0 0 {W} {H}">{fade if chili else ""}<g id="logo" fill="{colour}">{body}</g></svg>')
 print('viewBox',W,H,'ratio',round(W/H,2))

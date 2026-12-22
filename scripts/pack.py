@@ -56,11 +56,13 @@ class Logo:
         self.w,self.h=map(float,root.get('viewBox').split()[2:]); self.mm=float(root.get('width').removesuffix('mm'))
         fades={g.get('id'):[(float(s.get('offset')),s.get('stop-color').upper(),float(s.get('stop-opacity',1))) for s in g] for g in root.iter() if g.tag.endswith('radialGradient')}
         self.fill={}; self.spots=[]                      # colour of every named part; soft spots as (centre x, y, radius x, y, turn, fade)
+        self.under=0; drawn=[0]                          # how many shapes lie under the blush: the dumpling's own colour
         def walk(el,fill=None):
             fill=el.get('fill',fill); kind=el.tag.split('}')[-1]
             if el.get('id') and fill: self.fill[el.get('id')]=fill.upper()
-            if kind=='path': assert not el.get('transform'); yield fill.upper(),steps(el.get('d'))
+            if kind=='path': assert not el.get('transform'); drawn[0]+=1; yield fill.upper(),steps(el.get('d'))
             if kind=='ellipse':
+                if not self.spots: self.under=drawn[0]
                 turn=re.fullmatch(r'rotate\(([-\d.]+)[ ,]([-\d.]+)[ ,]([-\d.]+)\)',el.get('transform')); spot=[float(el.get(k)) for k in ('cx','cy','rx','ry')]; assert abs(float(turn[2])-spot[0])+abs(float(turn[3])-spot[1])<1
                 self.spots.append((*spot,float(turn[1]),fades[re.fullmatch(r'url\(#(.+)\)',fill)[1]]))
             for c in el: yield from walk(c,fill)
@@ -81,15 +83,21 @@ class Logo:
 # ---- pictures ----
 rgb=lambda h:tuple(int(h[i:i+2],16) for i in (1,3,5))
 def picture(logo,width,height,scale,left=0,top=0):
-    """Draw the logo at 4x size, then shrink it for smooth edges. Returns its colour and how solid each pixel is (0 to 1)."""
-    big=np.zeros((height*4,width*4),np.uint8); bgr=lambda h:np.array(rgb(h)[::-1],np.float32)
-    for colour,shape in logo.shapes: cv2.fillPoly(big,[np.round((o*scale+[left,top])*64-8).astype(np.int32) for o in logo.outlines(shape)],logo.colours.index(colour)+1,cv2.LINE_8,4)
-    cover=[cv2.resize((big==i+1).astype(np.uint8)*255,(width,height),interpolation=cv2.INTER_AREA).astype(np.float32)/255 for i in range(len(logo.colours))]
-    solid=np.minimum(sum(cover),1); mix=sum(c[...,None]*bgr(h) for c,h in zip(cover,logo.colours))
-    for cx,cy,rx,ry,turn,fade in logo.spots:             # the blush lies under everything else
+    """Draw the logo at 4x size, then shrink it for smooth edges: first what lies under the blush (the dumpling's own colour), then the blush,
+    then everything else. Returns its colour and how solid each pixel is (0 to 1)."""
+    bgr=lambda h:np.array(rgb(h)[::-1],np.float32)
+    def layer(shapes):                                   # colour times how solid, and how solid
+        colours=list(dict.fromkeys(c for c,_ in shapes)); big=np.zeros((height*4,width*4),np.uint8)
+        for colour,shape in shapes: cv2.fillPoly(big,[np.round((o*scale+[left,top])*64-8).astype(np.int32) for o in logo.outlines(shape)],colours.index(colour)+1,cv2.LINE_8,4)
+        cover=[cv2.resize((big==i+1).astype(np.uint8)*255,(width,height),interpolation=cv2.INTER_AREA).astype(np.float32)/255 for i in range(len(colours))]
+        return sum((c[...,None]*bgr(h) for c,h in zip(cover,colours)),np.zeros((height,width,3),np.float32)),np.minimum(sum(cover,np.zeros((height,width),np.float32)),1)
+    mix,solid=layer(logo.shapes[:logo.under])
+    for cx,cy,rx,ry,turn,fade in logo.spots:             # the blush lies on the dumpling's colour, under everything else
         a=math.radians(turn); far=max(rx,ry); (x0,x1),(y0,y1)=[[int(np.clip((c+d)*scale+o,0,n)) for d in (-far,far)] for c,o,n in ((cx,left,width),(cy,top,height))]
         x=(np.arange(x0,x1)+.5-left)/scale-cx; y=((np.arange(y0,y1)+.5-top)/scale-cy)[:,None]; r=np.hypot((x*math.cos(a)+y*math.sin(a))/rx,(y*math.cos(a)-x*math.sin(a))/ry)
-        glow=(np.interp(r,[s[0] for s in fade],[s[2] for s in fade])*(1-solid[y0:y1,x0:x1])).astype(np.float32); mix[y0:y1,x0:x1]+=glow[...,None]*bgr(fade[0][1]); solid[y0:y1,x0:x1]+=glow
+        glow=np.interp(r,[s[0] for s in fade],[s[2] for s in fade]).astype(np.float32); sl=np.s_[y0:y1,x0:x1]
+        mix[sl]=glow[...,None]*bgr(fade[0][1])+(1-glow[...,None])*mix[sl]; solid[sl]=glow+(1-glow)*solid[sl]
+    top,cover=layer(logo.shapes[logo.under:]); mix=top+(1-cover[...,None])*mix; solid=cover+(1-cover)*solid
     return np.where(solid[...,None]>0,mix/np.maximum(solid,1e-6)[...,None],bgr(logo.colour)),solid      # see-through pixels keep the logo's colour, so no dark rim can appear
 def save(path,img,*options):
     ok,data=cv2.imencode(path.suffix,img,list(options)); assert ok; path.write_bytes(data.tobytes())
@@ -102,7 +110,14 @@ def avatar(logo,path):
 # ---- PDFs for print shops: only outlines and CMYK inks, no fonts and no pictures ----
 on_paper=lambda h,strength:'#%02X%02X%02X'%tuple(round(255+(v-255)*strength) for v in rgb(h))      # how a see-through colour looks on white
 def vector_pdf(logo,path):
-    k=logo.mm/logo.w*72/25.4; xy=lambda *ps:' '.join(f'{round(v,2):g}' for p in ps for v in (p.real,p.imag)); ink=None; draw=[f'{k:.6f} 0 0 {-k:.6f} 0 {logo.h*k:.4f} cm']; more=[]; extra=''
+    k=logo.mm/logo.w*72/25.4; xy=lambda *ps:' '.join(f'{round(v,2):g}' for p in ps for v in (p.real,p.imag)); more=[]; extra=''
+    def paint(shapes):
+        out=[]; ink=None
+        for colour,shape in shapes:
+            if colour!=ink: out.append(' '.join(f'{v/100:g}' for v in inks(colour))+' k'); ink=colour
+            out+=['h' if s[0]=='Z' else f'{xy(*s[1:])} {s[0].lower()}' for s in shape]+['f']
+        return out
+    draw=[f'{k:.6f} 0 0 {-k:.6f} 0 {logo.h*k:.4f} cm',*paint(logo.shapes[:logo.under])]      # first the dumpling's own colour, then the blush, then the rest
     peak=logo.spots[0][5][0][2] if logo.spots else 0
     if peak:                                             # the blush: one ink mix, let through by a soft mask that fades like the gradient. The mix is
         fade=logo.spots[0][5]; tone=fade[0][1]           # halfway between the colour itself and its tint, so the cheeks stay warm both in print and in PDF viewers
@@ -113,9 +128,7 @@ def vector_pdf(logo,path):
         more=[f'<< /Type /XObject /Subtype /Form /BBox [0 0 {logo.w:g} {logo.h:g}] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /Fade << /ShadingType 3 /ColorSpace /DeviceGray /Coords [0 0 0 0 0 1] /Function 7 0 R >> >> >> /Length {len(mask)} >>\nstream\n'.encode()+mask+b'\nendstream',
               f'<< /FunctionType 0 /Domain [0 1] /Range [0 1] /Size [129] /BitsPerSample 16 /Length {len(table)} >>\nstream\n'.encode()+table+b'\nendstream']
         extra='/ExtGState << /Soft << /SMask << /S /Luminosity /G 6 0 R >> >> >>'
-    for colour,shape in logo.shapes:
-        if colour!=ink: draw.append(' '.join(f'{v/100:g}' for v in inks(colour))+' k'); ink=colour
-        draw+=['h' if s[0]=='Z' else f'{xy(*s[1:])} {s[0].lower()}' for s in shape]+['f']
+    draw+=paint(logo.shapes[logo.under:])
     data=zlib.compress('\n'.join(draw).encode(),9); box=f'[0 0 {logo.w*k:.3f} {logo.h*k:.3f}]'; title='\ufeff'+f'抄舒服 logo, {logo.name} version'; group='/Group << /S /Transparency /CS /DeviceCMYK >> ' if more else ''
     objects=[b'<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /DisplayDocTitle true >> >>',b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
              f'<< /Type /Page /Parent 2 0 R /MediaBox {box} /TrimBox {box} {group}/Resources << {extra} >> /Contents 4 0 R >>'.encode(),
@@ -141,7 +154,7 @@ b { font-weight: 600 }
 .kraft { background: #D8C3A5 } .dark { background: #161616 } .soft { background: #E9E5DD }
 .three .round { width: 33mm; height: 33mm; border-radius: 50%; background: #FFF; overflow: hidden } .three .round svg { width: 33mm }
 figcaption { margin-top: 1.8mm } figcaption span { display: block; color: #5C5750 }
-.colours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5mm }
+.colours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4mm }
 .chip { height: 15mm; margin-bottom: 2mm; border-radius: 2.5mm } .chip.light { border: .25mm solid #DDD7CC }
 .hex { font-size: 14pt; font-weight: 600; line-height: 1.25; letter-spacing: .01em } .codes { color: #5C5750; line-height: 1.4 }
 .folders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm } .folders div { padding-top: 2mm; border-top: .5mm solid #2B2825 } .folders p { margin-top: 1mm; color: #5C5750 }'''
@@ -161,7 +174,7 @@ def overview(logos,path):
 <figure><div class="panel soft"><div class="round">{inline(chili,f"{x-r:.0f} {y-r:.0f} {2*r:.0f} {2*r:.0f}")}</div></div><figcaption><b>avatar-chili</b><span>Profile picture for social media and WhatsApp.</span></figcaption></figure>
 </div>
 <h2>Colours</h2>
-<div class="colours">{chip("Chili red",red,f"<br>Cheeks: {blush}, {peak:.0%} fade" if peak else "")}{chip("Coriander green",green)}{chip("Black",black.colour)}{chip("Cream white",white.colour)}</div>
+<div class="colours">{chip("Chili red",red,f"<br>Cheeks: {blush}, {peak:.0%} fade" if peak else "")}{chip("Dumpling",chili.fill["dumpling"]) if "dumpling" in chili.fill else ""}{chip("Coriander green",green)}{chip("Black",black.colour)}{chip("Cream white",white.colour)}</div>
 <h2>Which folder do I open?</h2>
 <div class="folders">
 <div><b>{PHONE}</b><p>For everyday use. The PNG logos have a see-through background. On WhatsApp, send them as a document to keep it.</p></div>
