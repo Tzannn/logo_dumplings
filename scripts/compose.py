@@ -206,6 +206,7 @@ BLUSH_LINES=(img==INK).all(-1); img=before
 
 # ---- the dumpling's own colour (chili logo): trace.py fills each white piece inside its outline that holds one of these points ----
 DOUGH_AT=[(700,560),(1404,270),(342,584)]            # body and both arms; two small pockets where outlines meet, at the towel's tip and where the arm enters the soup
+TOWEL_AT=(1081,150)                                  # a point inside the towel, which gets its own colour and the shading of its fold
 
 # ---- light edge smoothing: removes pixel/JPEG serration, moves ~0.02% of pixels ----
 cols=[INK,RED,WHITE]

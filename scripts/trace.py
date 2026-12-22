@@ -5,16 +5,17 @@ HOW_TO_CHANGE_THE_LOGO.md shows how to install them and run this file.
 
 compose.py draws the logo; it is saved as dumpling-composite.png, and vtracer turns it into
 dumpling-raw.svg and, part by part, into dist/logo-*.svg. The three logos are the same drawing in
-one colour each: black, cream and chili red. The chili one has a light yellow dumpling, a green coriander
-with darker veins and light rims, and a soft blush that fades out (left out of the composite and the raw
-trace, as a fade cannot be traced); the one-colour logos have three small lines on each cheek instead. Each part
+one colour each: black, cream and chili red. The chili one has a warm white dumpling with soft peach shading
+in its folds and undersides (shading.py), a green coriander with darker veins and light rims, and a soft blush
+(the shading and the blush are left out of the composite and the raw trace, as a fade cannot be traced); the
+one-colour logos have three small lines on each cheek instead. Each part
 keeps its name (steam, coriander, face, chili-oil, title ...), so it can be selected by name in Inkscape, Illustrator or Figma. preview.html is
 rebuilt at the end, and so is Vernon_Logo_Pack, the folder with PNG, JPG, PDF and SVG files for the client.
 """
 import re, shutil, subprocess, numpy as np, cv2, vtracer
 from scipy.ndimage import binary_fill_holes
-import compose as C
-from palette import INK, CREAM, CHILI, HERB, DOUGH, VEIN, RIM, BLUSH, BLUSH_OPACITY, BLUSH_FADE, mix
+import compose as C, shading
+from palette import INK, CREAM, CHILI, HERB, DOUGH, TOWEL, SHADE, SHADE_OPACITY, VEIN, RIM, BLUSH, BLUSH_OPACITY, BLUSH_FADE, mix
 
 PRINT_WIDTH=120      # mm: the size the files open and print at by default; scales freely without losing quality
 
@@ -51,22 +52,28 @@ greens=[(C.CORIANDER,HERB),(C.LIGHT,mix(HERB,*RIM)),(C.VEINS,mix(HERB,*VEIN))]  
 paper=~logo&~np.any([m for m,_ in greens],axis=0)
 lab=cv2.connectedComponents(paper.astype(np.uint8),connectivity=4)[1]; pieces=[lab[y+C.OY,x+C.OX] for x,y in C.DOUGH_AT]
 assert all(pieces) and len(set(pieces))==len(pieces) and lab[0,0] not in pieces, 'a point in DOUGH_AT is not inside the dumpling'
-dough=np.isin(lab,pieces); dough=binary_fill_holes(dough|(grow(dough,7)&~grow(paper&~dough,9)))
+tuck=lambda m:binary_fill_holes(m|(grow(m,7)&~grow(paper&~m,9)))
+dough=tuck(np.isin(lab,pieces)); towel=tuck(lab==lab[C.TOWEL_AT[1]+C.OY,C.TOWEL_AT[0]+C.OX])&~dough
+assert lab[C.TOWEL_AT[1]+C.OY,C.TOWEL_AT[0]+C.OX] not in pieces+[lab[0,0]], 'TOWEL_AT is not inside the towel'
+# its shading: a depth for every pixel (shading.py), drawn further down as stacked see-through layers
+depth=shading.field(dough,towel,lab==lab[0,0],part['details']&binary_fill_holes(dough|towel),C.OX,C.OY)
 
 picture=np.where(logo[...,None],C.RED,C.WHITE).astype(np.uint8)
-picture[dough&~logo]=[int(DOUGH[i:i+2],16) for i in (5,3,1)]
+for m,h in ((dough,DOUGH),(towel,TOWEL)): picture[m&~logo]=[int(h[i:i+2],16) for i in (5,3,1)]
 for m,h in greens: picture[m&~part['outline']]=[int(h[i:i+2],16) for i in (5,3,1)]
 cv2.imwrite('dumpling-composite.png',picture)
-vtracer.Config(clustering='color-cluster',color_precision=8,palette=list(dict.fromkeys([CHILI,DOUGH,*(h for _,h in greens),'#FFFFFF'])),**OPT).convert_file('dumpling-composite.png','dumpling-raw.svg')
+vtracer.Config(clustering='color-cluster',color_precision=8,palette=list(dict.fromkeys([CHILI,DOUGH,TOWEL,*(h for _,h in greens),'#FFFFFF'])),**OPT).convert_file('dumpling-composite.png','dumpling-raw.svg')
 
 # ---- trace each part and write the files ----
 P=200                 # empty margin around the drawing, about 5% of its width
 ys,xs=np.where(logo); x0,y0=xs.min()-P,ys.min()-P
 W,H=int(np.ptp(xs))+1+2*P,int(np.ptp(ys))+1+2*P
 crop=lambda m:np.pad(m,P)[y0+P:y0+P+H,x0+P:x0+P+W]          # padded, as the margin may reach past the canvas
-def trace(mask):
-    g=np.where(crop(mask),0,255).astype(np.uint8); rgba=np.dstack([g,g,g,np.full_like(g,255)])
-    return ''.join(f'<path d="{d}"/>' for d in re.findall(r'<path d="([^"]+)"',vtracer.Config(clustering='bw',**OPT).convert_pixels(rgba.tobytes(),W,H)))
+def outlines(m):
+    """The outlines of a mask, as path data."""
+    g=np.where(m,0,255).astype(np.uint8); rgba=np.dstack([g,g,g,np.full_like(g,255)])
+    return re.findall(r'<path d="([^"]+)"',vtracer.Config(clustering='bw',**OPT).convert_pixels(rgba.tobytes(),m.shape[1],m.shape[0]))
+def trace(mask): return ''.join(f'<path d="{d}"/>' for d in outlines(crop(mask)))
 paths={a:trace(part[a]) for a in ('chili-oil','outline','details','face','steam','title')}      # in drawing order: the hand's outline covers the end of the stem
 fade='<defs><radialGradient id="blush-fade">'+''.join(f'<stop offset="{at:g}" stop-color="{BLUSH or CHILI}" stop-opacity="{share*BLUSH_OPACITY:.3f}"/>' for at,share in BLUSH_FADE)+'</radialGradient></defs>'
 spots=''.join('<ellipse cx="{0}" cy="{1}" rx="{2:g}" ry="{3:g}" transform="rotate({4} {0} {1})"/>'.format(x+C.OX-x0,y+C.OY-y0,C.CHEEK_SIZE[0]/2,C.CHEEK_SIZE[1]/2,C.CHEEK_TILT) for x,y in C.CHEEKS)
@@ -74,7 +81,14 @@ cheek_lines=trace(C.BLUSH_LINES)
 (leaves,_),(rims,light),(veins,dark)=[(trace(m),h) for m,h in greens]
 sprig=f'<g id="coriander" fill="{HERB}">{leaves}<g id="leaf-light" fill="{light}">{rims}</g><g id="leaf-veins" fill="{dark}">{veins}</g></g>'
 sprig_lines=f'<g id="coriander">{trace(C.STUB)}{veins}</g>'
-skin=f'<g id="dumpling" fill="{DOUGH}">{trace(dough)}</g>'                                                  # under everything, the blush included
+# the shading: one path for each layer, the widest and faintest first, traced in a window around the dumpling, as that is ten times quicker
+soft=crop(depth); ys,xs=np.where(soft>0); top,left=ys.min()-10,xs.min()-10; soft=soft[top:ys.max()+11,left:xs.max()+11]
+def moved(d):
+    """Path data from the window, put back in its place in the drawing: only the points of capital-letter commands are absolute."""
+    assert set(re.findall('[A-Z]',d))<=set('MCLZ')
+    return re.sub('([MCL])([^A-Za-z]+)',lambda m:m[1]+' '.join(f'{float(v)+(left,top)[i%2]:.2f}' for i,v in enumerate(re.findall(r'-?(?:\d+\.?\d*|\.\d+)',m[2]))),d)
+shade=''.join(f'<path fill-opacity="{a:.4f}" d="{" ".join(map(moved,outlines(soft>=t)))}"/>' for t,a in shading.layers(SHADE_OPACITY))
+skin=f'<g id="dumpling" fill="{DOUGH}">{trace(dough)}</g><g id="towel" fill="{TOWEL}">{trace(towel)}</g><g id="shading" fill="{SHADE}" opacity="{SHADE_OPACITY:g}">{shade}</g>'      # under everything, the blush included
 SIZE=f'width="{PRINT_WIDTH}mm" height="{round(PRINT_WIDTH*H/W,1)}mm"'
 for name,colour in (('black',INK),('white',CREAM),('chili',CHILI)):
     chili=name=='chili'

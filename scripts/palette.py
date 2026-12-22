@@ -3,7 +3,10 @@ INK = '#141414'
 CREAM = '#F7F3EB'
 CHILI = '#D0290F'
 HERB = '#7EAB16'      # the coriander in logo-chili.svg, the green of coriander_2.jpeg
-DOUGH = '#FAEBCB'     # the dumpling itself in logo-chili.svg (body and arms): a light yellow, like coloured_dumpling.jpg. '#FFFFFF' = plain white
+DOUGH = '#FEFAF4'     # the dumpling itself in logo-chili.svg (body and arms): a warm white, like the clean middle of coloured_dumpling.jpg
+TOWEL = '#FFFFFF'     # the towel on its head
+SHADE = '#D88A3E'     # the soft shading in its folds and undersides: a warm peach, laid on see-through (shading.py places it)
+SHADE_OPACITY = .40   # how strong the shading is where it is deepest, from 0 (none) to 1 (solid)
 def mix(a, b, share):
     """Colour a with this share of colour b mixed in."""
     return '#' + ''.join(f'{int(int(a[i:i+2], 16)*(1-share) + int(b[i:i+2], 16)*share + .5):02X}' for i in (1, 3, 5))

@@ -1,14 +1,17 @@
-"""Rebuild preview.html from dist/. The chili logo is embedded so its red, its green, the dumpling's colour and the blush can be changed live on the page."""
+"""Rebuild preview.html from dist/. The chili logo is embedded so its red, its green, the dumpling's colour, its shading and the blush can be changed live on the page."""
 import re
-from palette import CHILI, HERB, VEIN, RIM, BLUSH_FADE, mix
+from palette import CHILI, HERB, SHADE as PEACH, VEIN, RIM, BLUSH_FADE, mix
 svg=open('dist/logo-chili.svg',encoding='utf8').read()
 box=re.search(r'viewBox="([^"]+)"',svg)[1]; mm=re.search(r'width="[^"]+" height="[^"]+"',svg)[0]; body=re.search(r'<svg[^>]*>(.*)</svg>',svg,re.S)[1]
+if 'id="shading"' not in body: body=body.replace('<g id="blush"',f'<g id="shading" fill="{PEACH}" opacity="0"></g><g id="blush"',1)      # SHADE_OPACITY is 0: no layers to show
 def live(part,name):
     """Give this part its colour through --name, and return the colour the file has now."""
     global body
     tag=re.search(rf'<[^>]*id="{part}"[^>]*>',body)[0]; now=re.search(r'fill="(#[0-9a-fA-F]{6})"',tag)[1].upper()
     body=body.replace(tag,re.sub(r'fill="[^"]+"',f'fill="var(--{name})"',tag)); return now
-RED,GREEN,DOUGH=live('logo','chili'),live('coriander','herb'),live('dumpling','dough'); live('leaf-light','herb-light'); live('leaf-veins','herb-dark')
+RED,GREEN,DOUGH,TOWEL,SHADE=live('logo','chili'),live('coriander','herb'),live('dumpling','dough'),live('towel','towel'),live('shading','shade'); live('leaf-light','herb-light'); live('leaf-veins','herb-dark')
+tag=re.search(r'<g id="shading"[^>]*>',body)[0]; now=re.search(r' opacity="([\d.]+)"',tag); STRENGTH=float(now[1]) if now else 1.0      # the shading's strength: the opacity of its group
+body=body.replace(tag,(tag.replace(now[0],'') if now else tag).replace('<g ','<g opacity="var(--shade-opacity)" ',1))
 greens=lambda h:f'--herb: {h}; --herb-light: {mix(h,*RIM)}; --herb-dark: {mix(h,*VEIN)}'      # a green with its light rims and its veins
 centre=re.search(r'<radialGradient id="blush-fade".*?(<stop[^>]*>)',body)[1]; BLUSH=re.search(r'stop-color="([^"]+)"',centre)[1].upper(); BLUSH='same' if BLUSH==RED else BLUSH      # 'same' = the same colour as the red
 strong=re.search(r'stop-opacity="([^"]+)"',centre); OPACITY=round(100*float(strong[1])) if strong else 100
@@ -21,13 +24,17 @@ GREENS=[('Like your picture','#7EAB16','The fresh, light green of coriander_2.')
         ('Jade','#178A5E','Cooler and more modern.'),('Green Sichuan pepper','#6C7A1F','A muted olive, like 藤椒.')]
 choice=''.join(f'''
       <button type="button" class="choice" data-herb="{h}"><svg class="close" viewBox="{box}" style="{greens(h)}" aria-hidden="true"><use href="#chili"/></svg><b>{n}</b><code>{h}</code><span>{t}</span></button>''' for n,h,t in GREENS)
-DOUGHS=[('Light yellow','#FAEBCB','Like your picture, a little more yellow.'),('Your picture','#FBEAD8','The peachy cream of coloured_dumpling.'),
-        ('Warm cream','#F7E2BC','Deeper and cosier.'),('Golden','#F4D69A','Like a pan-fried dumpling.'),('Plain white','#FFFFFF','No colour, as before.')]
+DOUGHS=[('Like your picture','#FEFAF4','The warm white in the middle of coloured_dumpling.'),('Clean white','#FFFFFF','Pure white, the crispest.'),
+        ('Off-white','#FCF5EA','A touch warmer.'),('Soft cream','#FAF0E0','Warmer still, like fresh dough.'),('Light yellow','#FAEBCB','The flat yellow from before.')]
 doughs=''.join(f'''
       <button type="button" class="choice" data-dough="{h}"><svg class="close" viewBox="{box}" style="--dough: {h}" aria-hidden="true"><use href="#chili"/></svg><b>{n}</b><code>{h}</code><span>{t}</span></button>''' for n,h,t in DOUGHS)
+SHADES=[('Warm peach','#D88A3E','Like the shading in coloured_dumpling.'),('Rose peach','#D9785F','Pinker, close to the blush.'),
+        ('Honey','#D29B3A','More golden.'),('Soft grey','#9A8F86','Neutral and cooler.')]
+shades=''.join(f'''
+      <button type="button" class="choice" data-shade="{h}"><svg class="close" viewBox="{box}" style="--shade: {h}" aria-hidden="true"><use href="#chili"/></svg><b>{n}</b><code>{h}</code><span>{t}</span></button>''' for n,h,t in SHADES)
 BLUSHES=[('Same as the red','same','Follows your chili red.'),('Rose','#E8476A','Cooler and sweeter.'),('Coral','#FF6B4A','Warmer and brighter.'),
          ('Peach','#FF9A5C','Soft and sunny.'),('Berry','#B5174B','Deeper, like wine.')]
-def sample(i,h): return f'<defs>{fade(f"fade-{i}","var(--chili)" if h=="same" else h)}</defs><use href="#dumpling"/><g fill="url(#fade-{i})" fill-opacity="var(--blush-opacity)">{spots}</g><use href="#chili" style="--blush-opacity:0; --dough:none"/>'      # the dumpling's colour, its own blush, then the logo without either
+def sample(i,h): return f'<defs>{fade(f"fade-{i}","var(--chili)" if h=="same" else h)}</defs><use href="#dumpling"/><use href="#towel"/><use href="#shading"/><g fill="url(#fade-{i})" fill-opacity="var(--blush-opacity)">{spots}</g><use href="#chili" style="--blush-opacity:0; --dough:none; --towel:none; --shade-opacity:0"/>'      # the dumpling, its own blush, then the rest of the logo
 cheeks=''.join(f'''
       <button type="button" class="choice" data-blush="{h}"><svg class="close" viewBox="{box}" aria-hidden="true">{sample(i,h)}</svg><b>{n}</b><code>{RED if h=="same" else h}</code><span>{t}</span></button>''' for i,(n,h,t) in enumerate(BLUSHES))
 def cell(n,s):
@@ -53,7 +60,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dumpling logo preview</title>
 <style>
-  :root {{ --chili: {RED}; {greens(GREEN)}; --dough: {DOUGH}; --blush: {"var(--chili)" if BLUSH=="same" else BLUSH}; --blush-opacity: {OPACITY/100:g}; }}
+  :root {{ --chili: {RED}; {greens(GREEN)}; --dough: {DOUGH}; --towel: {TOWEL}; --shade: {SHADE}; --shade-opacity: {STRENGTH:.4f}; --blush: {"var(--chili)" if BLUSH=="same" else BLUSH}; --blush-opacity: {OPACITY/100:g}; }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; padding: 32px 24px 64px; background: #ECEBE8; color: #222; font: 14px/1.5 system-ui, sans-serif; }}
   main {{ max-width: 960px; margin: 0 auto; }}
@@ -109,6 +116,21 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
       <input type="text" id="dough-hex" value="{DOUGH}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Dumpling colour code">
     </div>
     <div class="choices">{doughs}
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Shading</h2>
+    <div class="row">
+      <input type="color" id="shade-pick" value="{SHADE.lower()}" autocomplete="off" aria-label="Pick a shading colour">
+      <input type="text" id="shade-hex" value="{SHADE}" autocomplete="off" maxlength="7" spellcheck="false" aria-label="Shading colour code">
+      <div class="opacity">
+        <label for="shade-slide">Strength where deepest</label>
+        <input type="range" id="shade-slide" min="0" max="100" value="{round(STRENGTH*100)}" autocomplete="off">
+        <span><input type="number" id="shade-percent" min="0" max="100" value="{round(STRENGTH*100)}" autocomplete="off" aria-label="Shading strength where deepest, in percent"> %</span>
+      </div>
+    </div>
+    <p class="now">In your logo now: {SHADE}, {round(STRENGTH*100)}% where deepest, fading to nothing. It sits only in the folds and undersides.</p>
+    <div class="choices">{shades}
     </div>
   </section>
   <section class="panel">
@@ -193,6 +215,19 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
   slide.addEventListener('input', e => strength(e.target.value));
   percent.addEventListener('input', e => strength(e.target.value));
   percent.addEventListener('blur', () => {{ percent.value = slide.value; }});
+  const shadeSlide = $('shade-slide'), shadePercent = $('shade-percent');
+  let shadeAmount;
+  function shadeStrength(value) {{
+    if (value === '' || isNaN(value)) return;
+    const n = Math.min(100, Math.max(0, Math.round(value)));
+    shadeAmount = n / 100;
+    root.style.setProperty('--shade-opacity', shadeAmount);
+    shadeSlide.value = n;
+    if (document.activeElement !== shadePercent) shadePercent.value = n;
+  }}
+  shadeSlide.addEventListener('input', e => shadeStrength(e.target.value));
+  shadePercent.addEventListener('input', e => shadeStrength(e.target.value));
+  shadePercent.addEventListener('blur', () => {{ shadePercent.value = shadeSlide.value; }});
   function logoFile() {{
     const s = $('chili').cloneNode(true), shade = colour.blush === 'same' ? colour.chili : colour.blush;
     s.querySelectorAll('#blush-fade stop').forEach(stop => {{              // the finished gradient, with colour and opacity built in
@@ -200,7 +235,8 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
       stop.setAttribute('stop-opacity', +(stop.getAttribute('stop-opacity') * opacity).toFixed(3));
     }});
     s.querySelector('#blush').removeAttribute('fill-opacity');
-    return `<svg xmlns="http://www.w3.org/2000/svg" {mm} viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', colour.chili).replace('var(--herb)', colour.herb).replace('var(--herb-light)', tones()['--herb-light']).replace('var(--herb-dark)', tones()['--herb-dark']).replace('var(--dough)', colour.dough)}}</svg>`;
+    s.querySelector('#shading').setAttribute('opacity', shadeAmount);
+    return `<svg xmlns="http://www.w3.org/2000/svg" {mm} viewBox="${{s.getAttribute('viewBox')}}">${{s.innerHTML.replace('var(--chili)', colour.chili).replace('var(--herb)', colour.herb).replace('var(--herb-light)', tones()['--herb-light']).replace('var(--herb-dark)', tones()['--herb-dark']).replace('var(--dough)', colour.dough).replace('var(--towel)', '{TOWEL}').replace('var(--shade)', colour.shade)}}</svg>`;
   }}
   // zoom the samples in on the part they show
   const [, , width, height] = $('chili').getAttribute('viewBox').split(' ');
@@ -212,7 +248,7 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
       s.querySelectorAll('use[href="#chili"]').forEach(logo => {{ logo.setAttribute('width', width); logo.setAttribute('height', height); }});
     }});
   }}
-  zoom('herb', 'coriander', 1.1); zoom('blush', 'blush', 1.05); zoom('dough', 'dumpling', 1.04);
+  zoom('herb', 'coriander', 1.1); zoom('blush', 'blush', 1.05); zoom('dough', 'dumpling', 1.04); zoom('shade', 'dumpling', 1.04);
   $('save').addEventListener('click', () => {{
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([logoFile()], {{ type: 'image/svg+xml' }}));
@@ -220,8 +256,8 @@ open('preview.html','w',encoding='utf8').write(f'''<!DOCTYPE html>
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }});
-  ['chili', 'herb', 'blush', 'dough'].forEach(control);
-  setters.chili('{RED}'); setters.herb('{GREEN}'); setters.blush('{BLUSH}'); setters.dough('{DOUGH}'); strength({OPACITY});
+  ['chili', 'herb', 'blush', 'dough', 'shade'].forEach(control);
+  setters.chili('{RED}'); setters.herb('{GREEN}'); setters.blush('{BLUSH}'); setters.dough('{DOUGH}'); setters.shade('{SHADE}'); strength({OPACITY}); shadeStrength({round(STRENGTH*100)});
 </script>
 </body>
 </html>
